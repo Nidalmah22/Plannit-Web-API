@@ -1,0 +1,121 @@
+// services/auth.service.js
+// Business logic for authentication. No req/res here: only data in, data out.
+// Input arrives already validated and normalized (email lower-cased) by the validators.
+
+const bcrypt = require("bcryptjs");
+const config = require("../config/env");
+const { prisma } = require("../lib/prisma");
+const { ApiError } = require("../utils/ApiError");
+const { signAccessToken } = require("../utils/jwt");
+
+// bcrypt cost factor: 12 is a good balance of security and speed (~250ms per hash).
+const SALT_ROUNDS = 12;
+
+// Fields that are safe to send to the frontend. passwordHash is NEVER included.
+const publicUserSelect = {
+  id: true,
+  name: true,
+  email: true,
+  createdAt: true,
+  updatedAt: true,
+};
+
+// Same message for "no such email" and "wrong password",
+// so attackers can't discover which emails are registered.
+const INVALID_CREDENTIALS_MESSAGE = "Invalid email or password";
+
+// When the email doesn't exist, we still run one bcrypt comparison against this
+// dummy hash, so both failure cases take about the same time (prevents timing attacks).
+let dummyHashPromise = null;
+function getDummyHash() {
+  if (!dummyHashPromise) {
+    dummyHashPromise = bcrypt.hash("plannit-dummy-password-for-timing", SALT_ROUNDS);
+  }
+  return dummyHashPromise;
+}
+
+function buildAuthResult(user) {
+  return {
+    user,
+    token: signAccessToken(user.id),
+    tokenType: "Bearer",
+    expiresIn: config.jwt.expiresIn,
+  };
+}
+
+/**
+ * Register a new user.
+ * @param {{ name: string, email: string, password: string }} input
+ * @returns {{ user, token, tokenType, expiresIn }}
+ */
+async function register({ name, email, password }) {
+  const existing = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true },
+  });
+
+  if (existing) {
+    throw ApiError.conflict("An account with this email already exists", { fields: ["email"] });
+  }
+
+  const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
+
+  // If two requests register the same email at the same moment, the database's
+  // unique constraint rejects the second (P2002), and errorHandler returns 409.
+  const user = await prisma.user.create({
+    data: { name, email, passwordHash },
+    select: publicUserSelect,
+  });
+
+  return buildAuthResult(user);
+}
+
+/**
+ * Log a user in.
+ * @param {{ email: string, password: string }} input
+ * @returns {{ user, token, tokenType, expiresIn }}
+ */
+async function login({ email, password }) {
+  const userWithHash = await prisma.user.findUnique({
+    where: { email },
+    select: { ...publicUserSelect, passwordHash: true },
+  });
+
+  if (!userWithHash) {
+    await bcrypt.compare(password, await getDummyHash());
+    throw ApiError.unauthorized(INVALID_CREDENTIALS_MESSAGE);
+  }
+
+  const passwordMatches = await bcrypt.compare(password, userWithHash.passwordHash);
+  if (!passwordMatches) {
+    throw ApiError.unauthorized(INVALID_CREDENTIALS_MESSAGE);
+  }
+
+  // Remove the hash before returning the user
+  const { passwordHash, ...user } = userWithHash;
+  return buildAuthResult(user);
+}
+
+/**
+ * Get the public profile of a user by id (used by GET /api/auth/me in Step A6).
+ */
+async function getUserById(userId) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: publicUserSelect,
+  });
+
+  if (!user) {
+    // The token was valid, but the account no longer exists
+    throw ApiError.unauthorized("Account no longer exists");
+  }
+
+  return user;
+}
+
+module.exports = {
+  register,
+  login,
+  getUserById,
+  publicUserSelect,
+};
