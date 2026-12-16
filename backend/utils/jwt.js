@@ -19,11 +19,12 @@ function normalizeExpiresIn(value) {
 
 /**
  * Create an access token for a user.
- * Only the user id goes inside (as "sub"). Never put passwords,
- * emails or other personal data in a token: anyone can read its payload.
+ * Only the user id (as "sub") and the user's token version (as "ver") go inside.
+ * Never put passwords, emails or other personal data in a token: anyone can read its payload.
+ * "ver" must match User.tokenVersion; changing the password bumps it, rejecting all older tokens.
  */
-function signAccessToken(userId) {
-  return jwt.sign({}, config.jwt.secret, {
+function signAccessToken(userId, tokenVersion = 0) {
+  return jwt.sign({ ver: tokenVersion }, config.jwt.secret, {
     algorithm: JWT_ALGORITHM,
     expiresIn: normalizeExpiresIn(config.jwt.expiresIn),
     subject: String(userId),
@@ -33,7 +34,8 @@ function signAccessToken(userId) {
 }
 
 /**
- * Verify a token and return { userId, issuedAt, expiresAt }.
+ * Verify a token and return { userId, tokenVersion, issuedAt, expiresAt }.
+ * Tokens created before token versions existed have no "ver" claim and count as version 0.
  * Throws ApiError 401 if the token is invalid, tampered with, or expired.
  */
 function verifyAccessToken(token) {
@@ -50,6 +52,7 @@ function verifyAccessToken(token) {
 
     return {
       userId: payload.sub,
+      tokenVersion: payload.ver === undefined ? 0 : payload.ver,
       issuedAt: payload.iat,
       expiresAt: payload.exp,
     };

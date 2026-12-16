@@ -1,0 +1,17 @@
+{
+  "name": "PLANNIT — Event Planning Redefined",
+  "short_name": "PLANNIT",
+  "description": "AI-Powered Event Planning Platform",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#070414",
+  "theme_color": "#6036de",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

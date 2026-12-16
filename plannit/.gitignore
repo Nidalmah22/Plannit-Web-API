@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+dist/
+dist-ssr/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+server/.env
+
+# Python backend
+server/__pycache__/
+server/.venv/
+*.pyc
+
+# Logs & Editor
+*.log
+.DS_Store
+.vscode/*
+!.vscode/extensions.json

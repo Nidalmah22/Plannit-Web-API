@@ -1,0 +1,95 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    height: 100%;
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html[lang="ar"] body {
+    font-family: "Cairo", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  }
+
+  html[lang="en"] body {
+    font-family: "Plus Jakarta Sans", "Cairo", ui-sans-serif, system-ui, sans-serif;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: #fcfcfd;
+    color: #1f2937;
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  html.dark body {
+    background-color: #070414;
+    color: #f3effc;
+  }
+}
+
+@layer utilities {
+  /* Cosmic Space Dark Mode Backdrop */
+  .cosmic-bg-dark {
+    background:
+      radial-gradient(ellipse 80% 55% at 15% 10%, rgba(168, 85, 247, 0.24), transparent 60%),
+      radial-gradient(ellipse 70% 50% at 85% 20%, rgba(192, 38, 211, 0.18), transparent 55%),
+      radial-gradient(ellipse 65% 55% at 50% 95%, rgba(96, 54, 222, 0.22), transparent 60%),
+      linear-gradient(160deg, #060312 0%, #100726 48%, #1a0b38 100%);
+  }
+
+  /* Cosmic Starfield dots */
+  .starfield-layer {
+    background-image:
+      radial-gradient(1.5px 1.5px at 24px 36px, rgba(255, 255, 255, 0.75), transparent),
+      radial-gradient(1px 1px at 90px 140px, rgba(233, 213, 255, 0.6), transparent),
+      radial-gradient(1.5px 1.5px at 180px 70px, rgba(255, 255, 255, 0.7), transparent),
+      radial-gradient(1px 1px at 260px 210px, rgba(216, 180, 254, 0.55), transparent),
+      radial-gradient(2px 2px at 340px 110px, rgba(240, 171, 252, 0.65), transparent),
+      radial-gradient(1px 1px at 420px 260px, rgba(255, 255, 255, 0.6), transparent),
+      radial-gradient(1.5px 1.5px at 130px 290px, rgba(196, 181, 253, 0.65), transparent);
+    background-size: 460px 320px;
+  }
+
+  /* Subtle space hero gradient (both modes) */
+  .cosmic-banner-gradient {
+    background:
+      radial-gradient(circle at 85% 20%, rgba(232, 121, 249, 0.35), transparent 45%),
+      radial-gradient(circle at 12% 88%, rgba(56, 189, 248, 0.18), transparent 45%),
+      linear-gradient(135deg, #1b0b54 0%, #5b21e6 48%, #9b2fd9 100%);
+  }
+
+  /* Hide scrollbars cleanly where desired */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Safe area bottom padding for notched mobile devices */
+  .pb-safe {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+}
+
+/* Custom thin scrollbar for desktop */
+@media (min-width: 768px) {
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(140, 61, 221, 0.25);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(140, 61, 221, 0.45);
+  }
+}

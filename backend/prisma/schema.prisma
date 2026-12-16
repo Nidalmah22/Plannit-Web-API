@@ -33,6 +33,12 @@ model User {
   name         String
   email        String   @unique
   passwordHash String
+  phone        String?
+  city         String?
+  // When the password last changed (informational)
+  passwordChangedAt DateTime?
+  // Embedded in every access token ("ver"); bumped on password change so all older tokens are rejected
+  tokenVersion Int      @default(0)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -62,7 +68,7 @@ model Event {
 model Budget {
   id          String   @id @default(cuid())
   totalAmount Decimal  @db.Decimal(12, 2)
-  currency     String  @default("JOD")
+  currency    String   @default("JOD")
 
   eventId     String   @unique
   event       Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
@@ -76,6 +82,7 @@ model Expense {
   date        DateTime @default(now())
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  isPaid      Boolean  @default(false)
 
   eventId     String
   event       Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
@@ -104,7 +111,7 @@ model Guest {
   name        String
   email       String?
   phone       String?
-  rsvpStatus RsvpStatus @default(PENDING)
+  rsvpStatus  RsvpStatus @default(PENDING)
   plusOnes    Int        @default(0)
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt

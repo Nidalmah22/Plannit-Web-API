@@ -16,6 +16,8 @@ const publicUserSelect = {
   id: true,
   name: true,
   email: true,
+  phone: true,
+  city: true,
   createdAt: true,
   updatedAt: true,
 };
@@ -34,10 +36,11 @@ function getDummyHash() {
   return dummyHashPromise;
 }
 
-function buildAuthResult(user) {
+// tokenVersion is NOT part of the public user; it only goes into the token.
+function buildAuthResult(user, tokenVersion = 0) {
   return {
     user,
-    token: signAccessToken(user.id),
+    token: signAccessToken(user.id, tokenVersion),
     tokenType: "Bearer",
     expiresIn: config.jwt.expiresIn,
   };
@@ -78,7 +81,7 @@ async function register({ name, email, password }) {
 async function login({ email, password }) {
   const userWithHash = await prisma.user.findUnique({
     where: { email },
-    select: { ...publicUserSelect, passwordHash: true },
+    select: { ...publicUserSelect, passwordHash: true, tokenVersion: true },
   });
 
   if (!userWithHash) {
@@ -91,9 +94,9 @@ async function login({ email, password }) {
     throw ApiError.unauthorized(INVALID_CREDENTIALS_MESSAGE);
   }
 
-  // Remove the hash before returning the user
-  const { passwordHash, ...user } = userWithHash;
-  return buildAuthResult(user);
+  // Remove the hash and token version before returning the user
+  const { passwordHash, tokenVersion, ...user } = userWithHash;
+  return buildAuthResult(user, tokenVersion);
 }
 
 /**
@@ -118,4 +121,7 @@ module.exports = {
   login,
   getUserById,
   publicUserSelect,
+  // reused by services/users.service.js (change password)
+  buildAuthResult,
+  SALT_ROUNDS,
 };

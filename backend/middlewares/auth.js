@@ -26,15 +26,21 @@ async function requireAuth(req, res, next) {
   }
 
   // Throws 401 if the token is invalid, tampered with, or expired
-  const { userId } = verifyAccessToken(token);
+  const { userId, tokenVersion } = verifyAccessToken(token);
 
   // Make sure the account still exists (e.g. it wasn't deleted after the token was issued)
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true },
+    select: { id: true, tokenVersion: true },
   });
   if (!user) {
     throw ApiError.unauthorized("Account no longer exists");
+  }
+
+  // Tokens issued before the last password change carry an older version and are no longer valid.
+  // (Compared by version, not by time, so tokens from the same second/millisecond are also caught.)
+  if (tokenVersion !== user.tokenVersion) {
+    throw ApiError.unauthorized("Your session has expired, please log in again");
   }
 
   req.user = { id: user.id };
