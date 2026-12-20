@@ -28,6 +28,14 @@ enum TaskPriority {
   HIGH
 }
 
+// Account role. Set only by the server: registration can create CUSTOMER or PROVIDER;
+// ADMIN is granted only through a database-side/admin process, never by the user.
+enum Role {
+  CUSTOMER
+  PROVIDER
+  ADMIN
+}
+
 model User {
   id           String   @id @default(cuid())
   name         String
@@ -39,6 +47,8 @@ model User {
   passwordChangedAt DateTime?
   // Embedded in every access token ("ver"); bumped on password change so all older tokens are rejected
   tokenVersion Int      @default(0)
+  // Read from the database on every authenticated request (never from the token or the client)
+  role         Role     @default(CUSTOMER)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

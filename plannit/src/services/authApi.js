@@ -6,10 +6,11 @@ import { apiRequest } from "./http";
 
 export const authApi = {
   // -> { user, token, tokenType, expiresIn }
-  register: ({ name, email, password }) =>
+  // accountType: "customer" | "provider" (the server decides the actual role; ADMIN is never possible)
+  register: ({ name, email, password, accountType = "customer" }) =>
     apiRequest("/auth/register", {
       method: "POST",
-      body: { name, email, password },
+      body: { name, email, password, accountType },
       auth: false,
     }),
 

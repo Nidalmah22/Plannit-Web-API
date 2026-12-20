@@ -8,11 +8,16 @@ const AuthContext = createContext(null);
 // Old simulated session key from the demo version. Removed on startup.
 const LEGACY_SESSION_KEY = "plannit_user_session";
 
-// The backend user is { id, name, email, phone, city, createdAt, updatedAt }.
-// `role` is a temporary frontend-only field so existing screens keep working;
-// roles are removed from the frontend in Phase 2.
+// The backend user is { id, name, email, phone, city, role, createdAt, updatedAt },
+// where role is "CUSTOMER" | "PROVIDER" | "ADMIN" from the database.
+// The frontend keeps it lower-case ("customer" | "provider" | "admin") so existing screens
+// can compare it as before. It is only used to choose what to SHOW (navigation, redirects):
+// every permission is enforced by the backend, which never trusts a role sent by the client.
+const KNOWN_ROLES = ["customer", "provider", "admin"];
+
 function toSessionUser(apiUser) {
-  return { ...apiUser, role: "customer" };
+  const role = String(apiUser?.role || "").toLowerCase();
+  return { ...apiUser, role: KNOWN_ROLES.includes(role) ? role : "customer" };
 }
 
 export function AuthProvider({ children }) {
@@ -80,15 +85,21 @@ export function AuthProvider({ children }) {
     return completeAuth(data);
   };
 
-  // Throws ApiError on failure (handled by the Login page)
-  const signUp = async ({ name, email, password }) => {
-    const data = await authApi.register({ name: name.trim(), email: email.trim(), password });
+  // Throws ApiError on failure (handled by the Login page).
+  // accountType "provider" asks the server to create a PROVIDER account; the role in the
+  // response is what the server actually stored.
+  const signUp = async ({ name, email, password, accountType = "customer" }) => {
+    const data = await authApi.register({
+      name: name.trim(),
+      email: email.trim(),
+      password,
+      accountType,
+    });
     return completeAuth(data);
   };
 
-  // Keeps the frontend-only `role` (customer/provider switch) when the backend returns a fresh user
-  const mergeApiUser = (apiUser) =>
-    setUser((prev) => ({ ...toSessionUser(apiUser), role: prev?.role || "customer" }));
+  // Replaces the current user with the fresh one from the backend (including its real role)
+  const mergeApiUser = (apiUser) => setUser(toSessionUser(apiUser));
 
   /**
    * Saves name / phone / city with PATCH /api/users/me and refreshes the current user.
@@ -113,11 +124,6 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
-  // Local-only demo behaviour, removed in Phase 2
-  const switchRole = (role) => {
-    setUser((prev) => (prev ? { ...prev, role } : prev));
-  };
-
   const logout = () => clearSession();
 
   const value = useMemo(
@@ -129,7 +135,6 @@ export function AuthProvider({ children }) {
       signUp,
       updateProfile,
       changePassword,
-      switchRole,
       logout,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps

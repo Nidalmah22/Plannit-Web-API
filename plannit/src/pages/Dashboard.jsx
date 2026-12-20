@@ -36,7 +36,7 @@ const EMPTY_PASSWORD_FORM = { currentPassword: "", newPassword: "", confirmPassw
 
 export default function Dashboard() {
   const { t, language } = useLanguage();
-  const { user, updateProfile, changePassword, switchRole, logout } = useAuth();
+  const { user, updateProfile, changePassword, logout } = useAuth();
   const { services, savedIds, bookings, unreadCount, setSelectedService, pushToast } = useAppData();
   const navigate = useNavigate();
   const pt = profileText(language);
@@ -169,12 +169,6 @@ export default function Dashboard() {
   const passwordFieldClass = (field) =>
     `${settingsInputClass} pe-11 ${passwordError.field === field ? settingsInputErrorClass : ""}`;
 
-  const handleRoleSwitch = () => {
-    const nextRole = isProvider ? "customer" : "provider";
-    switchRole(nextRole);
-    setSettingsOpen(false);
-    navigate(nextRole === "provider" ? "/provider" : "/home");
-  };
 
   const handleLogout = () => {
     setSettingsOpen(false);
@@ -570,15 +564,8 @@ export default function Dashboard() {
               </button>
             </form>
 
+            {/* The account role is set by the server (chosen at sign-up); there is no client-side role switch */}
             <div className="pt-4 border-t border-gray-100 dark:border-purple-500/20 space-y-2.5">
-              <button
-                type="button"
-                onClick={handleRoleSwitch}
-                className="w-full py-2.5 rounded-xl bg-purple-50 dark:bg-purple-500/15 text-[#8c3ddd] dark:text-fuchsia-200 text-xs font-bold hover:bg-purple-100 dark:hover:bg-purple-500/25 transition"
-              >
-                {isProvider ? t.switchToCustomer : t.switchToProvider}
-              </button>
-
               <button
                 type="button"
                 onClick={handleLogout}

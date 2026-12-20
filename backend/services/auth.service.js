@@ -18,9 +18,19 @@ const publicUserSelect = {
   email: true,
   phone: true,
   city: true,
+  // The real, database-backed role (CUSTOMER | PROVIDER | ADMIN)
+  role: true,
   createdAt: true,
   updatedAt: true,
 };
+
+// Registration may only create these roles. The validator limits accountType to
+// "customer" | "provider"; this map is the only place it becomes a role.
+// ADMIN is deliberately not reachable from here.
+const ROLE_BY_ACCOUNT_TYPE = Object.freeze({
+  customer: "CUSTOMER",
+  provider: "PROVIDER",
+});
 
 // Same message for "no such email" and "wrong password",
 // so attackers can't discover which emails are registered.
@@ -48,10 +58,21 @@ function buildAuthResult(user, tokenVersion = 0) {
 
 /**
  * Register a new user.
- * @param {{ name: string, email: string, password: string }} input
+ * @param {{ name: string, email: string, password: string, accountType?: "customer"|"provider" }} input
  * @returns {{ user, token, tokenType, expiresIn }}
  */
-async function register({ name, email, password }) {
+async function register({ name, email, password, accountType = "customer" }) {
+  // Defence in depth: even if validation were bypassed, only these two roles can be created.
+  const role = Object.hasOwn(ROLE_BY_ACCOUNT_TYPE, accountType)
+    ? ROLE_BY_ACCOUNT_TYPE[accountType]
+    : null;
+  if (!role) {
+    throw ApiError.validation(
+      [{ location: "body", field: "accountType", message: "Account type must be either customer or provider" }],
+      "Account type must be either customer or provider"
+    );
+  }
+
   const existing = await prisma.user.findUnique({
     where: { email },
     select: { id: true },
@@ -66,7 +87,7 @@ async function register({ name, email, password }) {
   // If two requests register the same email at the same moment, the database's
   // unique constraint rejects the second (P2002), and errorHandler returns 409.
   const user = await prisma.user.create({
-    data: { name, email, passwordHash },
+    data: { name, email, passwordHash, role },
     select: publicUserSelect,
   });
 

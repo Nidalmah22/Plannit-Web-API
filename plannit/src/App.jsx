@@ -29,13 +29,18 @@ function SessionLoader() {
   );
 }
 
-function ProtectedRoute({ children }) {
-  const { isAuthenticated, isLoading } = useAuth();
+// `roles` (optional) limits a page to users whose server-provided role is listed.
+// This only decides what to SHOW; the backend enforces every permission on its own.
+function ProtectedRoute({ children, roles }) {
+  const { isAuthenticated, isLoading, user } = useAuth();
   if (isLoading) {
     return <SessionLoader />;
   }
   if (!isAuthenticated) {
     return <Navigate to="/" replace />;
+  }
+  if (roles && !roles.includes(user?.role)) {
+    return <Navigate to="/home" replace />;
   }
   return children;
 }
@@ -106,7 +111,7 @@ export default function App() {
         <Route
           path="/provider"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute roles={["provider"]}>
               <ProviderDashboard />
             </ProtectedRoute>
           }

@@ -108,13 +108,20 @@ export default function Login() {
     setFormError("");
     setIsSubmitting(true);
     try {
-      // Account type and license are not sent: the backend has one user type.
-      // (The selector itself is removed in Phase 2.)
+      // Sign-up sends the chosen account type; the server creates the matching role
+      // (customer or provider, never admin). Sign-in uses the role stored on the server.
+      // The license field is not sent yet: provider business details arrive in a later phase.
       const sessionUser =
         mode === "signUp"
-          ? await signUp({ name: form.name, email: form.email, password: form.password })
+          ? await signUp({
+              name: form.name,
+              email: form.email,
+              password: form.password,
+              accountType,
+            })
           : await signIn({ email: form.email, password: form.password });
 
+      // Redirect by the role the server returned, not by the selector
       goAfterAuth(sessionUser.role);
     } catch (err) {
       setFormError(getAuthErrorMessage(err, language));
@@ -213,27 +220,32 @@ export default function Login() {
             ))}
           </div>
 
-          {/* Account Type */}
-          <p className="text-xs font-bold text-gray-500 dark:text-purple-300/80 mb-2.5 uppercase tracking-wider">
-            {t.accType}
-          </p>
-          <div className="grid grid-cols-2 bg-gray-50 dark:bg-[#1d113d] rounded-2xl mb-5 p-1 gap-1.5">
-            {accountTypes.map(({ id, label, Icon }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setAccountType(id)}
-                className={`py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 transition-all ${
-                  accountType === id
-                    ? "bg-white dark:bg-[#8c3ddd] text-[#8c3ddd] dark:text-white font-bold shadow-sm"
-                    : "text-gray-500 dark:text-purple-200/70 font-medium hover:text-gray-700 dark:hover:text-white"
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                {label}
-              </button>
-            ))}
-          </div>
+          {/* Account Type: chosen only when creating an account (sign-in uses the stored role) */}
+          {mode === "signUp" && (
+            <>
+              <p className="text-xs font-bold text-gray-500 dark:text-purple-300/80 mb-2.5 uppercase tracking-wider">
+                {t.accType}
+              </p>
+              <div className="grid grid-cols-2 bg-gray-50 dark:bg-[#1d113d] rounded-2xl mb-5 p-1 gap-1.5">
+                {accountTypes.map(({ id, label, Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setAccountType(id)}
+                    aria-pressed={accountType === id}
+                    className={`py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 transition-all ${
+                      accountType === id
+                        ? "bg-white dark:bg-[#8c3ddd] text-[#8c3ddd] dark:text-white font-bold shadow-sm"
+                        : "text-gray-500 dark:text-purple-200/70 font-medium hover:text-gray-700 dark:hover:text-white"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
 
           <div className="space-y-4">
             {mode === "signUp" && (
@@ -297,7 +309,7 @@ export default function Login() {
               }
             />
 
-            {accountType === "provider" && (
+            {mode === "signUp" && accountType === "provider" && (
               <Field
                 id="license"
                 label={

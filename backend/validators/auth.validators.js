@@ -42,10 +42,21 @@ const loginPasswordSchema = z
   .min(1, "Password is required")
   .refine(fitsBcryptLimit, { message: "Password is too long" });
 
+// Account types a user may choose when registering. ADMIN is deliberately NOT here:
+// it can never be requested by the client. Any "role" field in the body is stripped.
+const SELF_SERVICE_ACCOUNT_TYPES = ["customer", "provider"];
+
+const accountTypeSchema = z
+  .enum(SELF_SERVICE_ACCOUNT_TYPES, {
+    error: "Account type must be either customer or provider",
+  })
+  .default("customer");
+
 const registerSchema = z.object({
   name: nameSchema,
   email: emailSchema,
   password: newPasswordSchema,
+  accountType: accountTypeSchema,
 });
 
 const loginSchema = z.object({
@@ -56,6 +67,7 @@ const loginSchema = z.object({
 module.exports = {
   registerSchema,
   loginSchema,
+  SELF_SERVICE_ACCOUNT_TYPES,
   // exported for reuse later (profile update, change password)
   nameSchema,
   emailSchema,
