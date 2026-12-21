@@ -8,6 +8,8 @@ export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
+    // Idempotent: inserts missing marketplace categories only (see prisma/seed.js)
+    seed: "node prisma/seed.js",
   },
   engine: "classic",
   datasource: {

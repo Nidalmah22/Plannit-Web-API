@@ -16,6 +16,7 @@
     "prisma:deploy": "prisma migrate deploy",
     "prisma:status": "prisma migrate status",
     "prisma:studio": "prisma studio",
+    "db:seed": "node prisma/seed.js",
     "test": "node --test --test-concurrency=1 tests/"
   },
   "dependencies": {
