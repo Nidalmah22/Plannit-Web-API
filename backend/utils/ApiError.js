@@ -7,6 +7,8 @@ const ERROR_CODES = Object.freeze({
   VALIDATION_ERROR: "VALIDATION_ERROR",
   UNAUTHORIZED: "UNAUTHORIZED",
   FORBIDDEN: "FORBIDDEN",
+  // The account was suspended by an admin (403): the frontend signs the user out
+  ACCOUNT_BLOCKED: "ACCOUNT_BLOCKED",
   NOT_FOUND: "NOT_FOUND",
   CONFLICT: "CONFLICT",
   RATE_LIMITED: "RATE_LIMITED",
@@ -44,6 +46,10 @@ class ApiError extends Error {
 
   static forbidden(message = "You do not have permission to do this") {
     return new ApiError(403, ERROR_CODES.FORBIDDEN, message);
+  }
+
+  static accountBlocked(message = "This account has been suspended. Please contact PLANNIT support.") {
+    return new ApiError(403, ERROR_CODES.ACCOUNT_BLOCKED, message);
   }
 
   static notFound(message = "Resource not found") {

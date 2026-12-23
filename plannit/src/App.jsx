@@ -1,5 +1,7 @@
+import { Suspense, lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
+import { homePathFor } from "./i18n/homeMessages";
 import {
   AvailabilityModal,
   SearchModal,
@@ -7,14 +9,34 @@ import {
   ToastContainer,
 } from "./components/GlobalModals";
 import Login from "./pages/Login";
+import PublicHome from "./pages/PublicHome";
 import Home from "./pages/Home";
-import Explore from "./pages/Explore";
 import Dashboard from "./pages/Dashboard";
-import ProviderDashboard from "./pages/ProviderDashboard";
 import Chat from "./pages/Chat";
 import Saved from "./pages/Saved";
 import Events from "./pages/Events";
 import EventDetails from "./pages/EventDetails";
+
+// Loaded on demand (kept out of the main bundle)
+const ProviderDashboard = lazy(() => import("./pages/ProviderDashboard"));
+const Explore = lazy(() => import("./pages/Explore"));
+const ListingDetailsPage = lazy(() => import("./pages/ListingDetailsPage"));
+const MyBookingsPage = lazy(() => import("./pages/MyBookingsPage"));
+const AdminListingsPage = lazy(() => import("./pages/admin/AdminListingsPage"));
+const AdminListingDetailPage = lazy(() => import("./pages/admin/AdminListingDetailPage"));
+const AdminOverviewPage = lazy(() => import("./pages/admin/AdminOverviewPage"));
+const AdminUsersPage = lazy(() => import("./pages/admin/AdminUsersPage"));
+const AdminUserDetailPage = lazy(() => import("./pages/admin/AdminUserDetailPage"));
+const AdminProvidersPage = lazy(() => import("./pages/admin/AdminProvidersPage"));
+const AdminProviderDetailPage = lazy(() => import("./pages/admin/AdminProviderDetailPage"));
+const AdminBookingsPage = lazy(() => import("./pages/admin/AdminBookingsPage"));
+const AdminBookingDetailPage = lazy(() => import("./pages/admin/AdminBookingDetailPage"));
+const AdminCategoriesPage = lazy(() => import("./pages/admin/AdminCategoriesPage"));
+const AdminBusinessesPage = lazy(() => import("./pages/admin/AdminBusinessesPage"));
+const AdminBusinessDetailPage = lazy(() => import("./pages/admin/AdminBusinessDetailPage"));
+
+// Landing page of each role after login (admin -> /admin, provider -> /provider, others -> /home)
+const homeFor = homePathFor;
 
 // Shown while a stored token is being verified with GET /api/auth/me
 function SessionLoader() {
@@ -37,7 +59,7 @@ function ProtectedRoute({ children, roles }) {
     return <SessionLoader />;
   }
   if (!isAuthenticated) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/login" replace />;
   }
   if (roles && !roles.includes(user?.role)) {
     return <Navigate to="/home" replace />;
@@ -51,7 +73,7 @@ function PublicOnlyRoute({ children }) {
     return <SessionLoader />;
   }
   if (isAuthenticated) {
-    return <Navigate to={user?.role === "provider" ? "/provider" : "/home"} replace />;
+    return <Navigate to={homeFor(user?.role)} replace />;
   }
   return children;
 }
@@ -60,8 +82,11 @@ export default function App() {
   return (
     <>
       <Routes>
+        {/* Public homepage: open to everyone (real categories and listings only) */}
+        <Route path="/" element={<PublicHome />} />
+        {/* Sign in / sign up: signed-in users are sent to their role's landing page */}
         <Route
-          path="/"
+          path="/login"
           element={
             <PublicOnlyRoute>
               <Login />
@@ -80,7 +105,9 @@ export default function App() {
           path="/explore"
           element={
             <ProtectedRoute>
-              <Explore />
+              <Suspense fallback={<SessionLoader />}>
+                <Explore />
+              </Suspense>
             </ProtectedRoute>
           }
         />
@@ -88,7 +115,9 @@ export default function App() {
           path="/explore/:categoryId"
           element={
             <ProtectedRoute>
-              <Explore />
+              <Suspense fallback={<SessionLoader />}>
+                <Explore />
+              </Suspense>
             </ProtectedRoute>
           }
         />
@@ -112,7 +141,9 @@ export default function App() {
           path="/provider"
           element={
             <ProtectedRoute roles={["provider"]}>
-              <ProviderDashboard />
+              <Suspense fallback={<SessionLoader />}>
+                <ProviderDashboard />
+              </Suspense>
             </ProtectedRoute>
           }
         />
@@ -137,6 +168,149 @@ export default function App() {
           element={
             <ProtectedRoute>
               <EventDetails />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/listings/:listingId"
+          element={
+            <ProtectedRoute>
+              <Suspense fallback={<SessionLoader />}>
+                <ListingDetailsPage />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+        {/* Customer booking requests: server-provided role "customer" only (the backend checks too) */}
+        <Route
+          path="/bookings"
+          element={
+            <ProtectedRoute roles={["customer"]}>
+              <Suspense fallback={<SessionLoader />}>
+                <MyBookingsPage />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+        {/* Admin area: server-provided role "admin" only (the backend checks every request too) */}
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute roles={["admin"]}>
+              <Suspense fallback={<SessionLoader />}>
+                <AdminOverviewPage />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/listings"
+          element={
+            <ProtectedRoute roles={["admin"]}>
+              <Suspense fallback={<SessionLoader />}>
+                <AdminListingsPage />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/listings/:listingId"
+          element={
+            <ProtectedRoute roles={["admin"]}>
+              <Suspense fallback={<SessionLoader />}>
+                <AdminListingDetailPage />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/users"
+          element={
+            <ProtectedRoute roles={["admin"]}>
+              <Suspense fallback={<SessionLoader />}>
+                <AdminUsersPage />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/users/:userId"
+          element={
+            <ProtectedRoute roles={["admin"]}>
+              <Suspense fallback={<SessionLoader />}>
+                <AdminUserDetailPage />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/providers"
+          element={
+            <ProtectedRoute roles={["admin"]}>
+              <Suspense fallback={<SessionLoader />}>
+                <AdminProvidersPage />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/providers/:providerId"
+          element={
+            <ProtectedRoute roles={["admin"]}>
+              <Suspense fallback={<SessionLoader />}>
+                <AdminProviderDetailPage />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/bookings"
+          element={
+            <ProtectedRoute roles={["admin"]}>
+              <Suspense fallback={<SessionLoader />}>
+                <AdminBookingsPage />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/bookings/:bookingId"
+          element={
+            <ProtectedRoute roles={["admin"]}>
+              <Suspense fallback={<SessionLoader />}>
+                <AdminBookingDetailPage />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/categories"
+          element={
+            <ProtectedRoute roles={["admin"]}>
+              <Suspense fallback={<SessionLoader />}>
+                <AdminCategoriesPage />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+        {/* Admin-managed businesses (listed with the owner's permission, no provider account) */}
+        <Route
+          path="/admin/businesses"
+          element={
+            <ProtectedRoute roles={["admin"]}>
+              <Suspense fallback={<SessionLoader />}>
+                <AdminBusinessesPage />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/businesses/:businessId"
+          element={
+            <ProtectedRoute roles={["admin"]}>
+              <Suspense fallback={<SessionLoader />}>
+                <AdminBusinessDetailPage />
+              </Suspense>
             </ProtectedRoute>
           }
         />

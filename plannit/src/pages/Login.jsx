@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useAppData } from "../context/AppDataContext";
 import { useLanguage } from "../context/LanguageContext";
@@ -10,7 +10,6 @@ import {
   BriefcaseIcon,
   EyeIcon,
   EyeOffIcon,
-  LicenseIcon,
   LockIcon,
   MailIcon,
   SparklesIcon,
@@ -18,28 +17,12 @@ import {
   XIcon,
 } from "../components/Icons";
 import logo1 from "../assets/logo1.png";
-import { authText, getAuthErrorMessage } from "../i18n/authMessages";
+import { authText, getAuthErrorMessage, takeSessionNotice, validateAuthForm } from "../i18n/authMessages";
+import { homePathFor, homeText } from "../i18n/homeMessages";
 
+// Client-side checks mirror the backend (validators/auth.validators.js)
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-// Same rules as the backend (validators/auth.validators.js)
-const MAX_PASSWORD_BYTES = 72;
-const passwordBytes = (value) => new TextEncoder().encode(value).length;
-
-function validateForm({ mode, name, email, password }) {
-  if (mode === "signUp") {
-    const cleanName = name.trim();
-    if (cleanName.length < 2 || cleanName.length > 60) return "errName";
-  }
-  if (!EMAIL_RE.test(email.trim())) return "errEmail";
-  if (!password) return "errPassRequired";
-  if (passwordBytes(password) > MAX_PASSWORD_BYTES) return "errPassTooLong";
-  if (mode === "signUp") {
-    const strongEnough = password.length >= 8 && /\p{L}/u.test(password) && /\p{Nd}/u.test(password);
-    if (!strongEnough) return "errPassRules";
-  }
-  return null;
-}
+const BUSINESS_NAME_MAX = 120;
 
 const inputClass =
   "w-full bg-gray-50 dark:bg-[#1e1240] border border-transparent dark:border-purple-500/25 p-3.5 ps-11 pe-11 rounded-xl text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-purple-300/45 outline-none focus:ring-2 focus:ring-[#8c3ddd] dark:focus:ring-fuchsia-400 transition";
@@ -75,11 +58,16 @@ export default function Login() {
   const { pushToast } = useAppData();
   const navigate = useNavigate();
   const authMsg = authText(language);
+  // Links from the homepage can open the sign-up tab (?mode=signup) and pre-select
+  // the provider account type (?type=provider). The server still decides the role.
+  const [searchParams] = useSearchParams();
 
-  const [mode, setMode] = useState("signIn");
-  const [accountType, setAccountType] = useState("customer");
+  const [mode, setMode] = useState(() => (searchParams.get("mode") === "signup" ? "signUp" : "signIn"));
+  const [accountType, setAccountType] = useState(() =>
+    searchParams.get("type") === "provider" ? "provider" : "customer"
+  );
   const [showPass, setShowPass] = useState(false);
-  const [form, setForm] = useState({ name: "", email: "", password: "", license: "" });
+  const [form, setForm] = useState({ name: "", email: "", password: "", businessName: "" });
   const [formError, setFormError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -89,17 +77,26 @@ export default function Login() {
   const [resetSent, setResetSent] = useState(false);
   const [resetErr, setResetErr] = useState("");
 
+  // Signed out because the account was suspended: say so once
+  const [blockedNotice, setBlockedNoticeShown] = useState(false);
+  useEffect(() => {
+    if (takeSessionNotice() === "blocked") setBlockedNoticeShown(true);
+  }, []);
+  useEffect(() => {
+    if (blockedNotice) setFormError(authText(language).errAccountBlocked);
+  }, [blockedNotice, language]);
+
   const update = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
   const goAfterAuth = (role) => {
-    navigate(role === "provider" ? "/provider" : "/home", { replace: true });
+    navigate(homePathFor(role), { replace: true });
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (isSubmitting) return;
 
-    const errorKey = validateForm({ mode, ...form });
+    const errorKey = validateAuthForm({ mode, accountType, ...form });
     if (errorKey) {
       setFormError(authMsg[errorKey]);
       return;
@@ -110,7 +107,7 @@ export default function Login() {
     try {
       // Sign-up sends the chosen account type; the server creates the matching role
       // (customer or provider, never admin). Sign-in uses the role stored on the server.
-      // The license field is not sent yet: provider business details arrive in a later phase.
+      // Providers also send their business name, which the server saves to the provider profile.
       const sessionUser =
         mode === "signUp"
           ? await signUp({
@@ -118,6 +115,7 @@ export default function Login() {
               email: form.email,
               password: form.password,
               accountType,
+              ...(accountType === "provider" ? { businessName: form.businessName } : {}),
             })
           : await signIn({ email: form.email, password: form.password });
 
@@ -154,6 +152,13 @@ export default function Login() {
 
       {/* Top Controls */}
       <div className="relative z-10 w-full max-w-6xl mx-auto px-5 pt-5 flex items-center justify-end gap-2.5">
+        <Link
+          to="/"
+          data-testid="login-back-home"
+          className="me-auto text-xs sm:text-sm font-bold text-white/90 hover:text-white bg-white/10 hover:bg-white/20 border border-white/25 rounded-full px-4 py-2 backdrop-blur-md transition"
+        >
+          {homeText(language).backToHome}
+        </Link>
         <ThemeButton variant="glass" />
         <LanguageButton variant="glass" />
       </div>
@@ -310,22 +315,27 @@ export default function Login() {
             />
 
             {mode === "signUp" && accountType === "provider" && (
-              <Field
-                id="license"
-                label={
-                  <>
-                    {t.licenseLabel}{" "}
-                    <span className="text-[11px] text-gray-400 dark:text-purple-300/60 font-normal">
-                      {t.optional}
-                    </span>
-                  </>
-                }
-                icon={LicenseIcon}
-                type="text"
-                placeholder={t.licensePlace}
-                value={form.license}
-                onChange={update("license")}
-              />
+              <div>
+                <Field
+                  id="businessName"
+                  label={authMsg.businessNameLabel}
+                  icon={BriefcaseIcon}
+                  type="text"
+                  autoComplete="organization"
+                  maxLength={BUSINESS_NAME_MAX}
+                  required
+                  aria-describedby="businessName-hint"
+                  placeholder={authMsg.businessNamePlace}
+                  value={form.businessName}
+                  onChange={update("businessName")}
+                />
+                <p
+                  id="businessName-hint"
+                  className="mt-1.5 text-[11px] text-gray-400 dark:text-purple-300/60 leading-relaxed"
+                >
+                  {authMsg.businessNameHint}
+                </p>
+              </div>
             )}
 
             {formError && (

@@ -3,14 +3,15 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useAppData } from "../context/AppDataContext";
 import { useLanguage } from "../context/LanguageContext";
+import { useNotifications } from "../context/NotificationsContext";
 import AppShell from "../components/AppShell";
 import { OrbitalDecor } from "../components/CosmicBackdrop";
 import LanguageButton from "../components/LanguageButton";
 import ThemeButton from "../components/ThemeButton";
 import PlanningSummary from "../components/dashboard/PlanningSummary";
+import RecentBookings from "../components/bookings/RecentBookings";
 import {
   BriefcaseIcon,
-  CalendarIcon,
   ChatBubbleIcon,
   ChevronRightIcon,
   EyeIcon,
@@ -18,7 +19,6 @@ import {
   LogoutIcon,
   XIcon,
 } from "../components/Icons";
-import { handleImgError } from "../utils/images";
 import {
   CITY_MAX,
   NAME_MAX,
@@ -37,7 +37,11 @@ const EMPTY_PASSWORD_FORM = { currentPassword: "", newPassword: "", confirmPassw
 export default function Dashboard() {
   const { t, language } = useLanguage();
   const { user, updateProfile, changePassword, logout } = useAuth();
-  const { services, savedIds, bookings, unreadCount, setSelectedService, pushToast } = useAppData();
+  const { pushToast } = useAppData();
+  // Real unread notifications (GET /api/notifications/unread-count)
+  const { unreadCount } = useNotifications();
+  // Total real booking requests (reported by RecentBookings); null while loading
+  const [bookingTotal, setBookingTotal] = useState(null);
   const navigate = useNavigate();
   const pt = profileText(language);
 
@@ -61,8 +65,13 @@ export default function Dashboard() {
   const isProvider = user?.role === "provider";
 
   const stats = [
-    { value: savedIds.length, labelKey: "savedStats", to: "/saved" },
-    { value: bookings.length, labelKey: "requestsStats", to: null },
+    // Saving services has no backend yet (see pages/Saved.jsx), so no count is shown
+    { value: "—", labelKey: "savedStats", to: "/saved" },
+    {
+      value: user?.role === "customer" || user?.role === "provider" ? (bookingTotal ?? "…") : "—",
+      labelKey: "requestsStats",
+      to: user?.role === "customer" ? "/bookings" : user?.role === "provider" ? "/provider?tab=requests" : null,
+    },
     { value: unreadCount, labelKey: "unread", to: null },
   ];
 
@@ -176,16 +185,6 @@ export default function Dashboard() {
     navigate("/", { replace: true });
   };
 
-  const statusBadge = (status) => {
-    if (status === "confirmed") {
-      return "bg-emerald-500/90 text-white";
-    }
-    if (status === "declined") {
-      return "bg-rose-500/90 text-white";
-    }
-    return "bg-amber-400 text-amber-950";
-  };
-
   return (
     <AppShell title={t.dashTitle}>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -295,72 +294,8 @@ export default function Dashboard() {
           {/* Real planning statistics (GET /api/dashboard) */}
           <PlanningSummary />
 
-          <div className="flex justify-between items-center pt-2">
-            <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">{t.myFavs}</h3>
-            <button
-              type="button"
-              onClick={() => navigate("/saved")}
-              className="text-[#8c3ddd] dark:text-fuchsia-300 text-xs sm:text-sm font-bold hover:underline flex items-center gap-1"
-            >
-              {t.viewAll}
-              <ChevronRightIcon className="w-4 h-4 rtl:rotate-180" />
-            </button>
-          </div>
-
-          {bookings.length === 0 ? (
-            <div className="bg-white dark:bg-[#150c2e]/90 rounded-2xl p-8 text-center border border-gray-100 dark:border-purple-500/20">
-              <p className="text-xs text-gray-500 dark:text-purple-200/75">{t.noBookingsYet}</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {bookings.map((bk) => {
-                const srv = services.find((s) => s.id === bk.serviceId) || services[0];
-                return (
-                  <div
-                    key={bk.id}
-                    className="bg-white dark:bg-[#150c2e]/90 rounded-2xl shadow-sm border border-gray-100 dark:border-purple-500/20 overflow-hidden flex flex-col"
-                  >
-                    <div className="h-36 bg-gray-200 relative">
-                      <img
-                        src={srv.img}
-                        alt={srv.title[language]}
-                        onError={handleImgError}
-                        className="w-full h-full object-cover"
-                      />
-                      <span
-                        className={`absolute top-2.5 end-2.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow ${statusBadge(
-                          bk.status
-                        )}`}
-                      >
-                        ★ {t[bk.status]}
-                      </span>
-                    </div>
-                    <div className="p-4 flex-1 flex flex-col justify-between">
-                      <div>
-                        <h4 className="font-extrabold text-sm text-gray-900 dark:text-white">
-                          {srv.title[language]}
-                        </h4>
-                        <p className="text-xs text-gray-500 dark:text-purple-200/75 flex items-center gap-1.5 mt-1.5">
-                          <CalendarIcon className="w-3.5 h-3.5 text-[#8c3ddd] dark:text-fuchsia-300" />
-                          {bk.date} • {bk.guests} {t.guestsLabel}
-                        </p>
-                      </div>
-                      <div className="flex justify-between items-center mt-4 pt-3 border-t border-gray-100 dark:border-purple-500/15">
-                        <span className="text-[11px] text-gray-400 font-mono">ID: {bk.id}</span>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedService(srv)}
-                          className="border border-gray-200 dark:border-purple-500/30 hover:border-[#8c3ddd] text-gray-700 dark:text-purple-100 text-xs font-bold px-3.5 py-1.5 rounded-lg transition"
-                        >
-                          {t.details}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          {/* Real booking requests (customers: their own; providers: incoming) */}
+          <RecentBookings role={user?.role} language={language} onTotal={setBookingTotal} />
         </div>
       </div>
 

@@ -229,42 +229,6 @@ export const initialBookings = [
   },
 ];
 
-export const initialNotifications = [
-  {
-    id: "ntf-1",
-    title: { en: "Availability Inquiry Received", ar: "تم استلام طلب التحقق من التوفر" },
-    body: {
-      en: "Crystal Marquee Grand Hall received your inquiry (BR-1001) and will reply shortly.",
-      ar: "استلمت قاعة كريستال ماركي الكبرى طلبك (BR-1001) وسيتم الرد قريباً.",
-    },
-    time: { en: "10m ago", ar: "منذ 10 دقائق" },
-    read: false,
-    route: "/dashboard",
-  },
-  {
-    id: "ntf-2",
-    title: { en: "AI Planner Tip", ar: "نصيحة من المخطط الذكي" },
-    body: {
-      en: "Ask Mohammad to compare your saved venues and generate a smart budget breakdown.",
-      ar: "اسأل محمد ليقارن بين القاعات المحفوظة ويجهّز لك توزيع ميزانية ذكي.",
-    },
-    time: { en: "2h ago", ar: "منذ ساعتين" },
-    read: false,
-    route: "/chat",
-  },
-  {
-    id: "ntf-3",
-    title: { en: "Seasonal Offer Unlocked", ar: "عرض موسمي جديد" },
-    body: {
-      en: "15% off floral packages with Artisan Bloom when booked this month.",
-      ar: "خصم 15% على باقات الزهور من أرتيزان بلوم عند الحجز هذا الشهر.",
-    },
-    time: { en: "Yesterday", ar: "أمس" },
-    read: true,
-    route: "/explore/decor",
-  },
-];
-
 export const initialProviderRequests = [
   {
     id: "REQ-401",

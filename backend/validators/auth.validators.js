@@ -52,11 +52,21 @@ const accountTypeSchema = z
   })
   .default("customer");
 
+// Optional business name for provider accounts (ignored for customers).
+// When missing, the provider profile starts with the account name.
+const businessNameSchema = z
+  .string({ error: "Business name must be text" })
+  .trim()
+  .max(120, "Business name must be at most 120 characters")
+  .transform((value) => (value === "" ? undefined : value))
+  .pipe(z.string().min(2, "Business name must be at least 2 characters").optional());
+
 const registerSchema = z.object({
   name: nameSchema,
   email: emailSchema,
   password: newPasswordSchema,
   accountType: accountTypeSchema,
+  businessName: businessNameSchema.optional(),
 });
 
 const loginSchema = z.object({
@@ -67,6 +77,7 @@ const loginSchema = z.object({
 module.exports = {
   registerSchema,
   loginSchema,
+  businessNameSchema,
   SELF_SERVICE_ACCOUNT_TYPES,
   // exported for reuse later (profile update, change password)
   nameSchema,

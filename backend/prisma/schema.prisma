@@ -58,6 +58,11 @@ model User {
   tokenVersion Int      @default(0)
   // Read from the database on every authenticated request (never from the token or the client)
   role         Role     @default(CUSTOMER)
+  // Account suspension by an admin (Phase P6). A blocked user cannot log in, and every
+  // existing token is rejected (blocking also bumps tokenVersion).
+  isBlocked     Boolean   @default(false)
+  blockedAt     DateTime?
+  blockedReason String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -65,6 +70,15 @@ model User {
   // Marketplace business profile (only provider accounts will have one).
   // Relation field only: no column is added to the User table.
   providerProfile ProviderProfile?
+  // Listings this admin approved or rejected (relation field only, no column)
+  reviewedListings Listing[] @relation("ListingReviewer")
+  // Booking requests this customer sent (relation field only, no column)
+  bookingRequests BookingRequest[]
+  // In-app notifications this user receives (relation field only, no column)
+  notifications Notification[]
+  // Admin audit log entries (relation fields only, no columns)
+  adminActions  AdminAuditLog[] @relation("AuditActor")
+  auditEntries  AdminAuditLog[] @relation("AuditTarget")
 }
 
 model Event {
@@ -169,7 +183,26 @@ model Category {
   @@index([isActive, sortOrder])
 }
 
-// Business profile of a provider account (one per user).
+// Who runs a business profile.
+// OWNER:         a provider account (userId set) that registered itself.
+// ADMIN_MANAGED: a business listed by PLANNIT admins with the owner's permission. It has NO
+//                login (userId is null), nobody can sign in as it, and its listings take no
+//                PLANNIT bookings (customers contact the business directly) until the real
+//                owner registers and an admin transfers the listings to that account.
+enum ProviderManagementType {
+  OWNER
+  ADMIN_MANAGED
+}
+
+// How the owner of an admin-managed business gave permission to be listed
+enum ConsentMethod {
+  IN_PERSON
+  PHONE
+  WRITTEN
+  EMAIL
+}
+
+// Business profile of a provider account (one per user), or an admin-managed business.
 // Deleting the user deletes the profile and, through it, the provider's listings.
 model ProviderProfile {
   id           String   @id @default(cuid())
@@ -181,25 +214,76 @@ model ProviderProfile {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  userId String @unique
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // A database CHECK keeps this consistent: OWNER <=> userId is set.
+  managementType ProviderManagementType @default(OWNER)
+
+  // ---- Admin-managed businesses only (never shown publicly) ----
+  // Owner's permission to be listed: all four consent fields are set together (CHECK)
+  consentMethod         ConsentMethod?
+  consentDate           DateTime?      @db.Date
+  consentNote           String?
+  consentRecordedAt     DateTime?
+  // The admin who recorded it (id and name snapshot; the audit log has the full trail)
+  consentRecordedById   String?
+  consentRecordedByName String?
+  // Where the business details came from (internal reference)
+  sourceName String?
+  sourceUrl  String?
+  // Set by the CSV import so the same row is never imported twice
+  importKey  String?  @unique
+  // Open review flags (e.g. NO_PHONE); a listing cannot be approved while any remain
+  adminFlags String[] @default([])
+  adminNotes String?
+  // Set when an admin transferred the listings to the real owner's provider account
+  claimedAt            DateTime?
+  claimedByName        String?
+  claimedIntoProfileId String?
+
+  // Null only for ADMIN_MANAGED businesses (see the CHECK in the migration)
+  userId String? @unique
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   listings Listing[]
+  // Booking requests received for this provider's listings (relation field only, no column)
+  bookingRequests BookingRequest[]
+
+  @@index([managementType, createdAt])
 }
 
 // A service offered by a provider (venue, photographer, ...).
 // Prices are optional (some providers quote on request). Amounts use the same
 // Decimal(12,2) money type as budgets and expenses; currency is an ISO code, default JOD.
+// How a listing's price is meant (CUSTOM_QUOTE: no fixed amount, price on request).
+enum PricingType {
+  FIXED
+  STARTING_FROM
+  PER_HOUR
+  PER_PERSON
+  CUSTOM_QUOTE
+}
+
 model Listing {
   id            String        @id @default(cuid())
-  titleEn       String
-  titleAr       String
+  // Titles and city may be empty while the listing is a DRAFT; the service requires
+  // every mandatory field before a listing can be submitted for review.
+  titleEn       String?
+  titleAr       String?
   descriptionEn String?
   descriptionAr String?
-  city          String
-  // Area / address shown with the listing, in each language
+  // Governorate / city
+  city          String?
+  // Area / neighborhood (searchable)
+  area          String?
+  // Street address, in each language
   locationEn    String?
   locationAr    String?
+  // Nearby landmark (optional)
+  landmark      String?
+  // Google Maps link and coordinates (both coordinates or neither)
+  mapUrl        String?
+  latitude      Decimal?      @db.Decimal(9, 6)
+  longitude     Decimal?      @db.Decimal(9, 6)
+  pricingType   PricingType?
   // Main (or starting) price, plus an optional range
   priceAmount   Decimal?      @db.Decimal(12, 2)
   priceMin      Decimal?      @db.Decimal(12, 2)
@@ -208,9 +292,20 @@ model Listing {
   // Maximum number of guests, when it applies (venues, catering, ...)
   capacity      Int?
   contactPhone  String?
+  // WhatsApp number in international format (+962...)
+  whatsappPhone String?
   contactEmail  String?
+  // Public website of the business (set by admins for admin-managed businesses)
+  websiteUrl    String?
   status        ListingStatus @default(DRAFT)
   isAvailable   Boolean       @default(true)
+  // Admin review: set when an admin approves or rejects the listing.
+  // rejectionReason is shown to the provider; it is cleared when the listing is approved.
+  rejectionReason String?
+  reviewedAt      DateTime?
+  // The reviewing admin; kept as null if that account is deleted
+  reviewedById    String?
+  reviewedBy      User?     @relation("ListingReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
@@ -222,11 +317,18 @@ model Listing {
   category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
 
   images ListingImage[]
+  // Booking requests for this listing (relation field only, no column).
+  // Deleting the listing keeps them: listingId becomes null and the title snapshot remains.
+  bookingRequests BookingRequest[]
 
   @@index([providerProfileId])
   @@index([categoryId])
   @@index([status, categoryId])
   @@index([city])
+  @@index([city, area])
+  @@index([priceAmount])
+  @@index([status, updatedAt])
+  @@index([reviewedById])
 }
 
 // Image of a listing, stored as a URL (no file uploads yet).
@@ -241,4 +343,139 @@ model ListingImage {
   listing   Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
 
   @@index([listingId, sortOrder])
+}
+
+// ---------------------------------------------------------------------------
+// Bookings (Phase P2): a customer's request to book an approved listing.
+// ---------------------------------------------------------------------------
+
+// PENDING   -> ACCEPTED | DECLINED   (the listing's provider)
+// PENDING   -> CANCELLED             (the customer)
+// ACCEPTED  -> CANCELLED             (the customer)
+// DECLINED and CANCELLED are final.
+enum BookingStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+model BookingRequest {
+  id            String        @id @default(cuid())
+  status        BookingStatus @default(PENDING)
+  // Calendar day of the event (date only)
+  eventDate     DateTime      @db.Date
+  guestCount    Int
+  // The customer's message to the provider
+  message       String
+  // Optional phone the customer chooses to share with the provider.
+  // The customer's account email is never shown to providers.
+  contactPhone  String?
+  // Optional reply from the provider when accepting or declining
+  providerResponse String?
+  respondedAt   DateTime?
+  cancelledAt   DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  // Snapshots taken when the request is created, so the history stays readable
+  // after the listing (or the provider account) is deleted.
+  listingTitleEn String?
+  listingTitleAr String?
+  providerName   String
+
+  // Deleting the customer's account deletes their requests
+  customerId String
+  customer   User @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  // Set by the server from the listing (never from the client); kept as null if deleted
+  listingId String?
+  listing   Listing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+
+  providerProfileId String?
+  providerProfile   ProviderProfile? @relation(fields: [providerProfileId], references: [id], onDelete: SetNull)
+
+  // Notifications about this request (relation field only, no column)
+  notifications Notification[]
+
+  @@index([customerId, createdAt])
+  @@index([providerProfileId, status, createdAt])
+  @@index([listingId, eventDate])
+}
+
+// ---------------------------------------------------------------------------
+// Notifications (Phase P4): in-app messages created by the server when a booking event
+// happens. Text is stored in English and Arabic, like listing titles.
+// ---------------------------------------------------------------------------
+
+enum NotificationType {
+  BOOKING_REQUESTED // to the provider: a customer sent a request
+  BOOKING_ACCEPTED  // to the customer: the provider accepted
+  BOOKING_DECLINED  // to the customer: the provider declined
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  type      NotificationType
+  titleEn   String
+  titleAr   String
+  messageEn String
+  messageAr String
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  // Deleting the recipient's account deletes their notifications
+  recipientId String
+  recipient   User @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  // The booking request it is about; kept as null if the request is deleted
+  bookingRequestId String?
+  bookingRequest   BookingRequest? @relation(fields: [bookingRequestId], references: [id], onDelete: SetNull)
+
+  // One notification per booking event: retries and repeated transitions cannot duplicate it
+  @@unique([bookingRequestId, type])
+  @@index([recipientId, createdAt])
+  @@index([recipientId, isRead])
+}
+
+// ---------------------------------------------------------------------------
+// Admin audit log (Phase P6): every account-management action by an admin.
+// Names and emails are snapshots, so entries stay readable if an account is deleted.
+// ---------------------------------------------------------------------------
+
+enum AdminAuditAction {
+  USER_BLOCKED
+  USER_UNBLOCKED
+  USER_ROLE_CHANGED
+  // Admin-managed businesses (target user is null; details.providerProfileId names the business)
+  BUSINESS_CREATED
+  BUSINESS_UPDATED
+  BUSINESS_CONSENT_RECORDED
+  BUSINESS_TRANSFERRED
+}
+
+model AdminAuditLog {
+  id        String           @id @default(cuid())
+  action    AdminAuditAction
+  reason    String
+  // e.g. { "fromRole": "CUSTOMER", "toRole": "PROVIDER" }
+  details   Json?
+  createdAt DateTime         @default(now())
+
+  // The acting admin; kept as null if that account is deleted
+  actorId    String?
+  actor      User?   @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  actorName  String
+  actorEmail String
+
+  // The account acted on; kept as null if that account is deleted
+  targetUserId String?
+  targetUser   User?   @relation("AuditTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+  targetName   String
+  targetEmail  String
+
+  @@index([targetUserId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
 }

@@ -64,11 +64,15 @@ async function fetchWithTimeout(url, options, timeout) {
 /**
  * Call the Express API.
  * @param {string} path  - path after /api, e.g. "/auth/login"
- * @param {{ method?: string, body?: any, auth?: boolean, timeout?: number }} [options]
- * @returns {Promise<any>} the `data` field of a successful response (null for 204)
+ * @param {{ method?: string, body?: any, auth?: boolean, timeout?: number, withMeta?: boolean }} [options]
+ * @returns {Promise<any>} the `data` field of a successful response (null for 204);
+ *   with `withMeta: true`, `{ data, meta }` instead (meta: pagination/counts, or null)
  * @throws {ApiError}
  */
-export async function apiRequest(path, { method = "GET", body, auth = true, timeout = REQUEST_TIMEOUT_MS } = {}) {
+export async function apiRequest(
+  path,
+  { method = "GET", body, auth = true, timeout = REQUEST_TIMEOUT_MS, withMeta = false } = {}
+) {
   const headers = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
@@ -111,12 +115,14 @@ export async function apiRequest(path, { method = "GET", body, auth = true, time
       details: error.details,
     });
 
-    // A token was sent but rejected -> session is no longer valid
-    if (response.status === 401 && token && unauthorizedHandler) {
+    // A token was sent but rejected -> session is no longer valid.
+    // Also when the account was suspended by an admin (403 ACCOUNT_BLOCKED).
+    const sessionEnded = response.status === 401 || error.code === "ACCOUNT_BLOCKED";
+    if (sessionEnded && token && unauthorizedHandler) {
       unauthorizedHandler(apiError);
     }
     throw apiError;
   }
 
-  return payload.data;
+  return withMeta ? { data: payload.data, meta: payload.meta ?? null } : payload.data;
 }

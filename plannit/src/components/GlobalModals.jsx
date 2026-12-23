@@ -1,9 +1,14 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAppData } from "../context/AppDataContext";
 import { useLanguage } from "../context/LanguageContext";
-import { handleImgError } from "../utils/images";
-import { smartSearchCategories, smartSearchServices } from "../utils/smartSearch";
+import { FALLBACK_IMG, handleImgError } from "../utils/images";
+import { categoriesApi } from "../services/categoriesApi";
+import { listingsApi } from "../services/listingsApi";
+import { matchesListingSearch } from "../i18n/exploreMessages";
+import { SEARCH_LISTINGS_LIMIT, homeText } from "../i18n/homeMessages";
+import { categoryName, listingLocation, listingPrice, listingTitle } from "../i18n/providerMessages";
+import { bookingText } from "../i18n/bookingMessages";
 import {
   CalendarIcon,
   CheckIcon,
@@ -12,37 +17,80 @@ import {
   SearchIcon,
   SparklesIcon,
   StarIcon,
-  UsersIcon,
   XIcon,
 } from "./Icons";
 
+// Global search over real marketplace data: active categories (GET /api/categories) and
+// the most recent public listings (GET /api/listings). The API has no text search, so
+// the query filters the loaded listings locally; results open the real listing page.
 export function SearchModal() {
-  const { isSearchOpen, setIsSearchOpen, services, categories, setSelectedService } = useAppData();
+  const { isSearchOpen } = useAppData();
+  if (!isSearchOpen) return null;
+  return <SearchDialog />;
+}
+
+function SearchDialog() {
+  const { setIsSearchOpen } = useAppData();
   const { language, t } = useLanguage();
   const navigate = useNavigate();
+  const home = homeText(language);
   const [query, setQuery] = useState("");
+  const [categories, setCategories] = useState([]);
+  const [listings, setListings] = useState([]);
+  const [status, setStatus] = useState("loading"); // loading | ready | error
+  const [attempt, setAttempt] = useState(0);
 
+  useEffect(() => {
+    let active = true;
+    setStatus("loading");
+    Promise.all([
+      categoriesApi.list().catch(() => ({ categories: [] })),
+      listingsApi.search({ page: 1, limit: SEARCH_LISTINGS_LIMIT }),
+    ])
+      .then(([categoryData, listingData]) => {
+        if (!active) return;
+        setCategories(Array.isArray(categoryData?.categories) ? categoryData.categories : []);
+        setListings(Array.isArray(listingData?.listings) ? listingData.listings : []);
+        setStatus("ready");
+      })
+      .catch(() => {
+        if (active) setStatus("error");
+      });
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+
+  const q = query.trim();
   const results = useMemo(() => {
-    const available = services.filter((s) => s.available);
-    const matches = smartSearchServices(available, categories, query);
-    return query.trim() ? matches : matches.slice(0, 5);
-  }, [query, services, categories]);
+    const matches = listings.filter((listing) => matchesListingSearch(listing, q));
+    return q ? matches : matches.slice(0, 5);
+  }, [listings, q]);
 
-  const matchedCategories = useMemo(
-    () => smartSearchCategories(categories, query),
-    [categories, query]
-  );
+  const matchedCategories = useMemo(() => {
+    const needle = q.toLowerCase();
+    if (!needle) return categories;
+    return categories.filter((cat) =>
+      [cat.nameEn, cat.nameAr, cat.slug].filter(Boolean).some((v) => v.toLowerCase().includes(needle))
+    );
+  }, [categories, q]);
 
-  const hasFuzzy = query.trim().length > 0 && results.length > 0 && results.every((r) => r.isFuzzy);
-
-  if (!isSearchOpen) return null;
+  const close = () => setIsSearchOpen(false);
+  const go = (path, state) => {
+    close();
+    navigate(path, state ? { state } : undefined);
+  };
 
   return (
     <div
       className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-start justify-center p-4 pt-12 sm:pt-20 animate-fade-in"
-      onClick={() => setIsSearchOpen(false)}
+      onClick={close}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={home.searchPlaceholder}
+        data-testid="search-dialog"
         className="w-full max-w-xl bg-white dark:bg-[#150c2e] border border-gray-100 dark:border-purple-500/30 rounded-3xl shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
@@ -53,7 +101,8 @@ export function SearchModal() {
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={t.searchPlaceholder}
+            placeholder={home.searchPlaceholder}
+            aria-label={home.searchPlaceholder}
             className="flex-1 bg-transparent outline-none text-sm text-gray-900 dark:text-white placeholder:text-gray-400"
           />
           {query && (
@@ -67,7 +116,7 @@ export function SearchModal() {
           )}
           <button
             type="button"
-            onClick={() => setIsSearchOpen(false)}
+            onClick={close}
             className="p-1.5 rounded-full text-gray-400 hover:bg-gray-100 dark:hover:bg-purple-500/20"
             aria-label={t.close}
           >
@@ -76,99 +125,115 @@ export function SearchModal() {
         </div>
 
         <div className="p-4 max-h-[65vh] overflow-y-auto space-y-4">
-          {/* Smart category chips */}
-          <div className="flex flex-wrap gap-2">
-            {matchedCategories.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => {
-                  setIsSearchOpen(false);
-                  navigate(`/explore/${cat.id}`);
-                }}
-                className="px-3 py-1.5 rounded-full text-xs font-bold bg-purple-50 text-[#8c3ddd] hover:bg-purple-100 dark:bg-purple-500/15 dark:text-purple-200 dark:hover:bg-purple-500/25 transition"
-              >
-                {cat.shortLabel[language]}
-              </button>
-            ))}
-          </div>
-
-          {hasFuzzy && (
-            <p className="text-xs font-semibold text-[#8c3ddd] dark:text-fuchsia-300 flex items-center gap-1.5 px-1">
-              <SparklesIcon className="w-3.5 h-3.5" />
-              {t.showingClosest} “{query.trim()}”
+          {status === "loading" ? (
+            <p role="status" className="py-8 text-center text-sm text-gray-400">
+              {home.searchLoading}
             </p>
-          )}
-
-          {results.length === 0 ? (
-            <div className="py-8 text-center space-y-3">
-              <p className="text-sm text-gray-400">{t.noResults}</p>
+          ) : status === "error" ? (
+            <div role="alert" className="py-8 text-center space-y-3">
+              <p className="text-sm text-gray-500 dark:text-purple-200/80">{home.searchError}</p>
               <button
                 type="button"
-                onClick={() => {
-                  const q = query.trim();
-                  setIsSearchOpen(false);
-                  navigate("/chat", {
-                    state: {
-                      initialPrompt:
-                        language === "ar"
-                          ? `أبحث عن "${q}" لمناسبتي، ما اقتراحاتك؟`
-                          : `I'm looking for "${q}" for my event, what do you recommend?`,
-                    },
-                  });
-                }}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#6036de] to-[#9b2fd9] text-white text-xs font-bold shadow-cosmic"
+                onClick={() => setAttempt((n) => n + 1)}
+                className="px-4 py-2 rounded-xl bg-purple-50 dark:bg-purple-500/20 text-[#8c3ddd] dark:text-fuchsia-200 text-xs font-bold"
               >
-                <SparklesIcon className="w-4 h-4" />
-                {t.askAiForQuery} “{query.trim()}”
+                {home.retry}
               </button>
             </div>
           ) : (
-            <div className="space-y-2">
-              {results.map(({ service: srv, isFuzzy }) => (
-                <button
-                  key={srv.id}
-                  type="button"
-                  onClick={() => {
-                    setIsSearchOpen(false);
-                    setSelectedService(srv);
-                  }}
-                  className="w-full text-start flex items-center gap-3 p-2.5 rounded-2xl hover:bg-gray-50 dark:hover:bg-purple-500/15 transition"
-                >
-                  <img
-                    src={srv.img}
-                    alt={srv.title[language]}
-                    onError={handleImgError}
-                    className="w-14 h-14 rounded-xl object-cover shrink-0"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-bold text-gray-900 dark:text-white truncate">
-                        {srv.title[language]}
-                      </p>
-                      {isFuzzy && query.trim() && (
-                        <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-[#8c3ddd] dark:bg-fuchsia-500/20 dark:text-fuchsia-200">
-                          ✦ {t.smartMatchBadge}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-gray-500 dark:text-purple-200/70 flex items-center gap-1 mt-0.5 truncate">
-                      <PinIcon className="w-3.5 h-3.5 shrink-0" />
-                      {srv.location[language]}
-                    </p>
+            <>
+              {/* Real category chips */}
+              {matchedCategories.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {matchedCategories.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => go(`/explore/${encodeURIComponent(cat.slug)}`)}
+                      className="px-3 py-1.5 rounded-full text-xs font-bold bg-purple-50 text-[#8c3ddd] hover:bg-purple-100 dark:bg-purple-500/15 dark:text-purple-200 dark:hover:bg-purple-500/25 transition"
+                    >
+                      {categoryName(cat, language)}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {results.length === 0 ? (
+                <div className="py-8 text-center space-y-3">
+                  <p className="text-sm text-gray-400">{listings.length === 0 ? home.searchNoListings : home.searchEmpty}</p>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => go("/explore")}
+                      className="px-4 py-2.5 rounded-xl bg-purple-50 dark:bg-purple-500/20 text-[#8c3ddd] dark:text-fuchsia-200 text-xs font-bold"
+                    >
+                      {home.openExplore}
+                    </button>
+                    {q && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          go("/chat", {
+                            initialPrompt:
+                              language === "ar"
+                                ? `أبحث عن "${q}" لمناسبتي، ما اقتراحاتك؟`
+                                : `I'm looking for "${q}" for my event, what do you recommend?`,
+                          })
+                        }
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#6036de] to-[#9b2fd9] text-white text-xs font-bold shadow-cosmic"
+                      >
+                        <SparklesIcon className="w-4 h-4" />
+                        {t.askAiForQuery} “{q}”
+                      </button>
+                    )}
                   </div>
-                  <div className="text-end shrink-0">
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-500">
-                      <StarIcon className="w-3.5 h-3.5" fill="currentColor" stroke="none" />
-                      {srv.rating.toFixed(1)}
-                    </span>
-                    <p className="text-[11px] font-semibold text-[#8c3ddd] dark:text-fuchsia-300 mt-0.5">
-                      {srv.priceRange[language]}
-                    </p>
-                  </div>
-                </button>
-              ))}
-            </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {results.map((listing) => (
+                    <button
+                      key={listing.id}
+                      type="button"
+                      data-testid="search-result"
+                      onClick={() => go(`/listings/${encodeURIComponent(listing.id)}`)}
+                      className="w-full text-start flex items-center gap-3 p-2.5 rounded-2xl hover:bg-gray-50 dark:hover:bg-purple-500/15 transition"
+                    >
+                      <img
+                        src={listing.coverImage || FALLBACK_IMG}
+                        alt=""
+                        onError={handleImgError}
+                        className="w-14 h-14 rounded-xl object-cover shrink-0"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-bold text-gray-900 dark:text-white truncate">
+                          {listingTitle(listing, language)}
+                        </p>
+                        <p className="text-xs text-gray-500 dark:text-purple-200/70 flex items-center gap-1 mt-0.5 truncate">
+                          <PinIcon className="w-3.5 h-3.5 shrink-0" />
+                          {listingLocation(listing, language)}
+                        </p>
+                      </div>
+                      <div className="text-end shrink-0 max-w-[40%]">
+                        {listing.category && (
+                          <p className="text-[11px] font-bold text-gray-500 dark:text-purple-200/70 truncate">
+                            {categoryName(listing.category, language)}
+                          </p>
+                        )}
+                        <p className="text-[11px] font-semibold text-[#8c3ddd] dark:text-fuchsia-300 mt-0.5">
+                          {listingPrice(listing, language)}
+                        </p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {listings.length >= SEARCH_LISTINGS_LIMIT && (
+                <p className="text-[11px] text-gray-400 dark:text-purple-300/60 text-center">
+                  {home.searchScope(SEARCH_LISTINGS_LIMIT)}
+                </p>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -337,44 +402,29 @@ export function ServiceDetailModal() {
   );
 }
 
+// "Check availability" on the sample services (Home, Search, Saved) used to create a fake
+// local booking and claim it was sent. Sample services are not real listings and cannot be
+// booked, so this now explains that and leads to the real marketplace, where customers send
+// real booking requests from a listing's page (GET/POST /api/bookings).
 export function AvailabilityModal() {
-  const { availabilityService, setAvailabilityService, createBookingInquiry, pushToast } =
-    useAppData();
+  const { availabilityService, setAvailabilityService } = useAppData();
   const { language, t } = useLanguage();
-  const [date, setDate] = useState("2026-12-20");
-  const [guests, setGuests] = useState("150");
-  const [notes, setNotes] = useState("");
-  const [err, setErr] = useState("");
+  const navigate = useNavigate();
+  const text = bookingText(language);
 
   if (!availabilityService) return null;
 
-  const today = new Date().toISOString().slice(0, 10);
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!date) {
-      setErr(t.errDate);
-      return;
-    }
-    setErr("");
-    createBookingInquiry({
-      service: availabilityService,
-      date,
-      guests,
-      notes,
-    });
-    pushToast(t.inquirySentToast, "success");
-    setNotes("");
-    setAvailabilityService(null);
-  };
+  const close = () => setAvailabilityService(null);
 
   return (
     <div
       className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4 animate-fade-in"
-      onClick={() => setAvailabilityService(null)}
+      onClick={close}
     >
-      <form
-        onSubmit={handleSubmit}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="availability-title"
         className="w-full sm:max-w-md bg-white dark:bg-[#150c2e] border border-gray-100 dark:border-purple-500/30 rounded-t-3xl sm:rounded-3xl shadow-2xl p-6 space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
@@ -383,13 +433,13 @@ export function AvailabilityModal() {
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#8c3ddd] dark:text-fuchsia-300">
               {t.availTitle}
             </p>
-            <h3 className="text-lg font-extrabold text-gray-900 dark:text-white mt-0.5">
+            <h3 id="availability-title" className="text-lg font-extrabold text-gray-900 dark:text-white mt-0.5">
               {availabilityService.title[language]}
             </h3>
           </div>
           <button
             type="button"
-            onClick={() => setAvailabilityService(null)}
+            onClick={close}
             className="p-1.5 rounded-full text-gray-400 hover:bg-gray-100 dark:hover:bg-purple-500/20"
             aria-label={t.close}
           >
@@ -397,76 +447,34 @@ export function AvailabilityModal() {
           </button>
         </div>
 
-        <div className="space-y-3">
-          <div>
-            <label className="text-xs font-bold text-gray-700 dark:text-purple-200 block mb-1.5">
-              {t.eventDateLabel}
-            </label>
-            <div className="relative">
-              <CalendarIcon className="w-4 h-4 text-gray-400 absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
-              <input
-                type="date"
-                min={today}
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full bg-gray-50 dark:bg-[#1e1240] border border-gray-200 dark:border-purple-500/30 rounded-xl py-3 ps-10 pe-4 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-[#8c3ddd]"
-              />
-            </div>
+        <div className="flex items-start gap-3 rounded-2xl bg-purple-50 dark:bg-purple-500/15 p-4">
+          <CalendarIcon className="w-5 h-5 shrink-0 text-[#8c3ddd] dark:text-fuchsia-300" />
+          <div className="space-y-1">
+            <p className="text-sm font-bold text-gray-900 dark:text-white">{text.sampleTitle}</p>
+            <p className="text-xs text-gray-600 dark:text-purple-200/80 leading-relaxed">{text.sampleBody}</p>
           </div>
-
-          <div>
-            <label className="text-xs font-bold text-gray-700 dark:text-purple-200 block mb-1.5">
-              {t.guestCountLabel}
-            </label>
-            <div className="relative">
-              <UsersIcon className="w-4 h-4 text-gray-400 absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
-              <input
-                type="number"
-                min="10"
-                max="2000"
-                value={guests}
-                onChange={(e) => setGuests(e.target.value)}
-                className="w-full bg-gray-50 dark:bg-[#1e1240] border border-gray-200 dark:border-purple-500/30 rounded-xl py-3 ps-10 pe-4 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-[#8c3ddd]"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="text-xs font-bold text-gray-700 dark:text-purple-200 block mb-1.5">
-              {t.notesLabel}
-            </label>
-            <textarea
-              rows="3"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder={t.notesPlace}
-              className="w-full bg-gray-50 dark:bg-[#1e1240] border border-gray-200 dark:border-purple-500/30 rounded-xl p-3 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-[#8c3ddd] resize-none"
-            />
-          </div>
-
-          {err && (
-            <p role="alert" className="text-xs text-red-500 font-semibold">
-              {err}
-            </p>
-          )}
         </div>
 
-        <div className="flex gap-2.5 pt-2">
+        <div className="flex gap-2.5 pt-1">
           <button
             type="button"
-            onClick={() => setAvailabilityService(null)}
+            onClick={close}
             className="flex-1 py-3 rounded-xl border border-gray-200 dark:border-purple-500/30 text-xs font-bold text-gray-600 dark:text-purple-200 hover:bg-gray-50 dark:hover:bg-purple-500/15 transition"
           >
-            {t.cancel}
+            {text.close}
           </button>
           <button
-            type="submit"
+            type="button"
+            onClick={() => {
+              close();
+              navigate("/explore");
+            }}
             className="flex-1 py-3 rounded-xl bg-gradient-to-r from-[#6036de] to-[#9b2fd9] text-white text-xs font-bold shadow-cosmic hover:opacity-95 transition"
           >
-            {t.submitInquiryBtn}
+            {text.browseListings}
           </button>
         </div>
-      </form>
+      </div>
     </div>
   );
 }

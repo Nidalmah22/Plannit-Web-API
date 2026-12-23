@@ -1,6 +1,5 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { useAppData } from "../context/AppDataContext";
 import { useLanguage } from "../context/LanguageContext";
 import BottomNav from "./BottomNav";
 import { CosmicStarfield } from "./CosmicBackdrop";
@@ -10,6 +9,7 @@ import ThemeButton from "./ThemeButton";
 import {
   BriefcaseIcon,
   CalendarIcon,
+  ClipboardIcon,
   CompassIcon,
   HeartIcon,
   HomeIcon,
@@ -19,11 +19,12 @@ import {
 } from "./Icons";
 import logo3 from "../assets/logo3.png";
 import { eventText } from "../i18n/eventMessages";
+import { adminText } from "../i18n/adminMessages";
+import { bookingText } from "../i18n/bookingMessages";
 
 export default function AppShell({ title, subtitle, showMobileLogo = false, children }) {
   const { t, language } = useLanguage();
   const { user, logout } = useAuth();
-  const { savedIds } = useAppData();
   const navigate = useNavigate();
 
   const isProvider = user?.role === "provider";
@@ -34,17 +35,26 @@ export default function AppShell({ title, subtitle, showMobileLogo = false, chil
         { to: "/home", label: t.navHome, Icon: HomeIcon },
         { to: "/explore", label: t.navExplore, Icon: CompassIcon },
         { to: "/chat", label: t.navChat, Icon: SparklesIcon },
-        { to: "/saved", label: t.navSaved, Icon: HeartIcon, badge: savedIds.length },
+        { to: "/saved", label: t.navSaved, Icon: HeartIcon },
         { to: "/dashboard", label: t.navAccount, Icon: UserIcon },
       ]
     : [
         { to: "/home", label: t.navHome, Icon: HomeIcon },
         { to: "/events", label: eventText(language).navEvents, Icon: CalendarIcon },
         { to: "/explore", label: t.navExplore, Icon: CompassIcon },
+        // Real booking requests (customers only; the route and the backend check the role)
+        ...(user?.role === "customer"
+          ? [{ to: "/bookings", label: bookingText(language).myBookingsTitle, Icon: ClipboardIcon }]
+          : []),
         { to: "/chat", label: t.navChat, Icon: SparklesIcon },
-        { to: "/saved", label: t.navSaved, Icon: HeartIcon, badge: savedIds.length },
+        { to: "/saved", label: t.navSaved, Icon: HeartIcon },
         { to: "/dashboard", label: t.navAccount, Icon: UserIcon },
       ];
+
+  // Administrators also get a link to the admin area (shown only for the "admin" role)
+  if (user?.role === "admin") {
+    navItems.unshift({ to: "/admin", label: adminText(language).adminTitle, Icon: BriefcaseIcon });
+  }
 
   const handleLogout = () => {
     logout();

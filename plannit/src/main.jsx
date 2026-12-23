@@ -7,6 +7,7 @@ import { ThemeProvider } from "./context/ThemeContext";
 import { LanguageProvider } from "./context/LanguageContext";
 import { AuthProvider } from "./context/AuthContext";
 import { AppDataProvider } from "./context/AppDataContext";
+import { NotificationsProvider } from "./context/NotificationsContext";
 import "./index.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
@@ -16,9 +17,11 @@ ReactDOM.createRoot(document.getElementById("root")).render(
         <ThemeProvider>
           <LanguageProvider>
             <AuthProvider>
-              <AppDataProvider>
-                <App />
-              </AppDataProvider>
+              <NotificationsProvider>
+                <AppDataProvider>
+                  <App />
+                </AppDataProvider>
+              </NotificationsProvider>
             </AuthProvider>
           </LanguageProvider>
         </ThemeProvider>

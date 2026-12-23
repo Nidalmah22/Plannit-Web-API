@@ -7,10 +7,14 @@ import { apiRequest } from "./http";
 export const authApi = {
   // -> { user, token, tokenType, expiresIn }
   // accountType: "customer" | "provider" (the server decides the actual role; ADMIN is never possible)
-  register: ({ name, email, password, accountType = "customer" }) =>
+  // businessName is sent only for provider sign-ups; it is saved to the provider profile.
+  register: ({ name, email, password, accountType = "customer", businessName }) =>
     apiRequest("/auth/register", {
       method: "POST",
-      body: { name, email, password, accountType },
+      body:
+        accountType === "provider" && businessName
+          ? { name, email, password, accountType, businessName }
+          : { name, email, password, accountType },
       auth: false,
     }),
 

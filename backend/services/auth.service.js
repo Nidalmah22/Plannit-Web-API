@@ -58,10 +58,12 @@ function buildAuthResult(user, tokenVersion = 0) {
 
 /**
  * Register a new user.
- * @param {{ name: string, email: string, password: string, accountType?: "customer"|"provider" }} input
+ * A PROVIDER account gets its business profile in the same database write (one nested
+ * create = one transaction), so a provider can never exist without a profile.
+ * @param {{ name: string, email: string, password: string, accountType?: "customer"|"provider", businessName?: string }} input
  * @returns {{ user, token, tokenType, expiresIn }}
  */
-async function register({ name, email, password, accountType = "customer" }) {
+async function register({ name, email, password, accountType = "customer", businessName }) {
   // Defence in depth: even if validation were bypassed, only these two roles can be created.
   const role = Object.hasOwn(ROLE_BY_ACCOUNT_TYPE, accountType)
     ? ROLE_BY_ACCOUNT_TYPE[accountType]
@@ -87,7 +89,16 @@ async function register({ name, email, password, accountType = "customer" }) {
   // If two requests register the same email at the same moment, the database's
   // unique constraint rejects the second (P2002), and errorHandler returns 409.
   const user = await prisma.user.create({
-    data: { name, email, passwordHash, role },
+    data: {
+      name,
+      email,
+      passwordHash,
+      role,
+      // Only providers get a business profile (never customers or admins)
+      ...(role === "PROVIDER"
+        ? { providerProfile: { create: { businessName: businessName || name } } }
+        : {}),
+    },
     select: publicUserSelect,
   });
 
@@ -102,7 +113,7 @@ async function register({ name, email, password, accountType = "customer" }) {
 async function login({ email, password }) {
   const userWithHash = await prisma.user.findUnique({
     where: { email },
-    select: { ...publicUserSelect, passwordHash: true, tokenVersion: true },
+    select: { ...publicUserSelect, passwordHash: true, tokenVersion: true, isBlocked: true },
   });
 
   if (!userWithHash) {
@@ -115,8 +126,14 @@ async function login({ email, password }) {
     throw ApiError.unauthorized(INVALID_CREDENTIALS_MESSAGE);
   }
 
-  // Remove the hash and token version before returning the user
-  const { passwordHash, tokenVersion, ...user } = userWithHash;
+  // Suspended accounts get no token. Checked only after the password matched, so the
+  // suspension is not revealed to someone who does not know the password.
+  if (userWithHash.isBlocked) {
+    throw ApiError.accountBlocked();
+  }
+
+  // Remove the hash, token version and block flag before returning the user
+  const { passwordHash, tokenVersion, isBlocked, ...user } = userWithHash;
   return buildAuthResult(user, tokenVersion);
 }
 

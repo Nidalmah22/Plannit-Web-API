@@ -111,4 +111,7 @@ module.exports = {
   listGuestsQuerySchema,
   createGuestSchema,
   updateGuestSchema,
+  // Reused by validators/provider.validators.js (listing contact details)
+  optionalEmailSchema: emailSchema,
+  optionalPhoneSchema: phoneSchema,
 };

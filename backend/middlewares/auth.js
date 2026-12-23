@@ -3,6 +3,8 @@
 // On success, sets req.user = { id, role } for controllers to use.
 // The role is read from the database on every request (never from the token or the client),
 // so a role change takes effect immediately on the user's existing tokens.
+// A blocked (suspended) account is refused on every request with 403 ACCOUNT_BLOCKED, also read
+// from the database each time, so blocking takes effect immediately.
 //
 // Usage: router.get("/something", requireAuth, controller)
 //        router.get("/admin-only", requireAuth, requireRole("ADMIN"), controller)
@@ -34,10 +36,14 @@ async function requireAuth(req, res, next) {
   // Make sure the account still exists (e.g. it wasn't deleted after the token was issued)
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, tokenVersion: true, role: true },
+    select: { id: true, tokenVersion: true, role: true, isBlocked: true },
   });
   if (!user) {
     throw ApiError.unauthorized("Account no longer exists");
+  }
+
+  if (user.isBlocked) {
+    throw ApiError.accountBlocked();
   }
 
   // Tokens issued before the last password change carry an older version and are no longer valid.

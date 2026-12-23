@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { authApi } from "../services/authApi";
 import { usersApi } from "../services/usersApi";
 import { setUnauthorizedHandler, tokenStorage } from "../services/http";
+import { setBlockedNotice } from "../i18n/authMessages";
 
 const AuthContext = createContext(null);
 
@@ -41,7 +42,11 @@ export function AuthProvider({ children }) {
 
   // Any API call rejected with 401 (expired or invalid token) logs the user out
   useEffect(() => {
-    setUnauthorizedHandler(() => clearSession());
+    setUnauthorizedHandler((error) => {
+      // Suspended by an admin: tell the user why on the login page
+      if (error?.code === "ACCOUNT_BLOCKED") setBlockedNotice();
+      clearSession();
+    });
     return () => setUnauthorizedHandler(null);
   }, [clearSession]);
 
@@ -61,7 +66,11 @@ export function AuthProvider({ children }) {
       .catch((err) => {
         // 401: token invalid/expired -> clear it.
         // Network error: keep the token so the next reload can retry; user stays logged out for now.
-        if (!cancelled && err?.status === 401) clearSession();
+        // 403 ACCOUNT_BLOCKED: the account was suspended -> clear it too.
+        if (!cancelled && (err?.status === 401 || err?.code === "ACCOUNT_BLOCKED")) {
+          if (err?.code === "ACCOUNT_BLOCKED") setBlockedNotice();
+          clearSession();
+        }
       })
       .finally(() => {
         if (!cancelled) setStatus("ready");
@@ -88,12 +97,13 @@ export function AuthProvider({ children }) {
   // Throws ApiError on failure (handled by the Login page).
   // accountType "provider" asks the server to create a PROVIDER account; the role in the
   // response is what the server actually stored.
-  const signUp = async ({ name, email, password, accountType = "customer" }) => {
+  const signUp = async ({ name, email, password, accountType = "customer", businessName }) => {
     const data = await authApi.register({
       name: name.trim(),
       email: email.trim(),
       password,
       accountType,
+      businessName: typeof businessName === "string" ? businessName.trim() : undefined,
     });
     return completeAuth(data);
   };

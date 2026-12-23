@@ -13,6 +13,12 @@ const tasksRoutes = require("./tasks.routes");
 const guestsRoutes = require("./guests.routes");
 const dashboardRoutes = require("./dashboard.routes");
 const usersRoutes = require("./users.routes");
+const categoriesRoutes = require("./categories.routes");
+const providerRoutes = require("./provider.routes");
+const listingsRoutes = require("./listings.routes");
+const adminRoutes = require("./admin.routes");
+const bookingsRoutes = require("./bookings.routes");
+const notificationsRoutes = require("./notifications.routes");
 
 const router = express.Router();
 
@@ -20,6 +26,16 @@ router.use("/health", healthRoutes);
 router.use("/auth", authRoutes);
 router.use("/dashboard", dashboardRoutes);
 router.use("/users", usersRoutes);
+
+// Marketplace
+router.use("/categories", categoriesRoutes); // public, read-only
+router.use("/listings", listingsRoutes); // public, read-only (approved listings only)
+router.use("/provider", providerRoutes); // PROVIDER role only
+router.use("/admin", adminRoutes); // ADMIN role only
+router.use("/bookings", bookingsRoutes); // CUSTOMER role only (providers: /provider/bookings)
+
+// In-app notifications (any signed-in user; own notifications only)
+router.use("/notifications", notificationsRoutes);
 
 // Event sub-resources are mounted BEFORE /events so they are matched first
 router.use("/events/:eventId/budget", budgetRoutes);
