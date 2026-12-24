@@ -16,8 +16,8 @@ const HISTORY_LIMIT = 50;
 
 // Used when a model's reply had to be rejected
 const NO_PRICES = {
-  ar: "الأسعار الحقيقية بتلاقيها على البطاقات تحت لما تحكيلي شو الخدمة، وعلى صفحة «استكشف».",
-  en: "The real prices are on the cards below once you name a service, and on the Explore page.",
+  ar: "الأسعار الحقيقية كلها على صفحة «استكشف». ولما تحكيلي شو الخدمة بتطلعلك البطاقات تحت.",
+  en: "All real prices are on the Explore page. Name a service and its cards show below.",
 };
 const NO_BOOKING = {
   ar: "ما بحجز لحالي. اكبس «احجز» على البطاقة وأكد الطلب بنفسك، وبتتابعه من «حجوزاتي».",
@@ -221,4 +221,4 @@ async function reply(userId, { message, language }) {
   return { reply: said, mode: "live", details, suggestions };
 }
 
-module.exports = { history, clear, reply, noteBooking };
+module.exports = { history, clear, reply, noteBooking, NO_PRICES };

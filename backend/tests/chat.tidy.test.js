@@ -45,3 +45,10 @@ test("when every card group is empty the reply does not point below", () => {
   assert.equal(dropPointer("شوف تحت خيارات الضيافة المتوفرة!"), "تمام.");
   assert.equal(dropPointer("Sure! See the options below. When is it?"), "Sure! When is it?");
 });
+
+test("the fallback still says where the prices are when nothing is below", () => {
+  const { NO_PRICES } = require("../services/chat.service");
+  assert.match(dropPointer(NO_PRICES.ar), /استكشف/);
+  assert.match(dropPointer(NO_PRICES.en), /Explore/);
+  for (const text of Object.values(NO_PRICES)) assert.doesNotMatch(dropPointer(text), /تحت|below/);
+});
