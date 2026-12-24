@@ -23,3 +23,14 @@ test("the Gulf wording one model keeps using is put into Jordanian", () => {
   assert.equal(tidyReply("هل تبي نضيف ديكور؟ في إشي تبيه؟"), "هل بدك نضيف ديكور؟ في إشي بدك ياه؟");
   assert.equal(tidyReply("مكتبي وترتيبي"), "مكتبي وترتيبي");
 });
+
+test("a Levantine-only word is put into Jordanian", () => {
+  assert.equal(tidyReply("فيني ساعدك، وما فيني احجز عنك."), "بقدر ساعدك، وما بقدر احجز عنك.");
+});
+
+test("one phrase does not mix the masculine and the feminine", () => {
+  assert.equal(tidyReply("تقدر تشوفي البطاقات."), "تقدر تشوف البطاقات.");
+  assert.equal(tidyReply("بتقدري تختار وحدة."), "بتقدر تختار وحدة.");
+  // Feminine throughout is right for a woman; verbs that end in ي anyway are left alone
+  for (const text of ["تقدري تشوفي.", "تقدر تحكي وتلاقي.", "تقدر تلغي الطلب."]) assert.equal(tidyReply(text), text);
+});
