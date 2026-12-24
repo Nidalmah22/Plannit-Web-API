@@ -111,6 +111,7 @@ const messages = {
       `This request is already ${(messages.en.statuses[status] || status).toLowerCase()}. The list has been refreshed.`,
     errNotFound: "This booking request no longer exists. The list has been refreshed.",
     errDatePassed: "The event date has passed; this request can only be declined.",
+    errDateTaken: "This hall already has an accepted booking on that date.",
     errListingDeleted: "The listing was deleted; this request can only be declined.",
     errForbidden: "Your account cannot do this.",
     errSession: "Your session has ended. Please sign in again.",
@@ -205,6 +206,7 @@ const messages = {
     errStatusChanged: (status) => `حالة هذا الطلب أصبحت "${messages.ar.statuses[status] || status}". تم تحديث القائمة.`,
     errNotFound: "لم يعد طلب الحجز هذا موجوداً. تم تحديث القائمة.",
     errDatePassed: "مضى تاريخ المناسبة؛ يمكن رفض هذا الطلب فقط.",
+    errDateTaken: "هاي القاعة عليها حجز مقبول بنفس اليوم.",
     errListingDeleted: "تم حذف الإعلان؛ يمكن رفض هذا الطلب فقط.",
     errForbidden: "لا يمكن لحسابك القيام بذلك.",
     errSession: "انتهت جلستك. الرجاء تسجيل الدخول مرة أخرى.",
@@ -402,6 +404,7 @@ export function getBookingError(error, language, { capacity = null, context = "u
       if (details?.duplicate) return result("duplicate", text.errDuplicate);
       if (details?.limit) return result("limit", text.errLimit(details.limit));
       if (details?.reason === "DATE_PASSED") return result("changed", text.errDatePassed);
+      if (details?.reason === "DATE_TAKEN") return result("changed", text.errDateTaken);
       if (details?.reason === "LISTING_DELETED") return result("changed", text.errListingDeleted);
       if (details?.status) return result("changed", text.errStatusChanged(details.status));
       return result("changed", text.errGeneric);

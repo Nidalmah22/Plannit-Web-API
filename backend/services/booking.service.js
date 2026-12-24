@@ -304,6 +304,24 @@ async function getProviderBooking(profileId, bookingId) {
   return formatForProvider(booking);
 }
 
+// A hall holds one event a day. Other categories can serve several, so they are not limited.
+async function ensureDayFree(tx, profileId, bookingId) {
+  const booking = await tx.bookingRequest.findFirst({
+    where: { id: bookingId, providerProfileId: profileId, status: "PENDING", listingId: { not: null } },
+    select: { listingId: true, eventDate: true, listing: { select: { category: { select: { slug: true } } } } },
+  });
+  if (booking?.listing?.category.slug !== "venues") return;
+  // Serializes two accepts for the same hall and day (released at commit)
+  const key = `venue:${booking.listingId}:${toDateOnly(booking.eventDate)}`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+  const taken = await tx.bookingRequest.count({
+    where: { listingId: booking.listingId, eventDate: booking.eventDate, status: "ACCEPTED" },
+  });
+  if (taken) {
+    throw statusConflict("This hall already has an accepted booking on that date", "PENDING", { reason: "DATE_TAKEN" });
+  }
+}
+
 /**
  * POST /api/provider/bookings/:bookingId/accept|decline (PENDING only).
  * Accepting also needs the listing to still exist and the event date not to have passed.
@@ -317,6 +335,7 @@ async function respondToBooking(profileId, bookingId, decision, response) {
   }
 
   const count = await prisma.$transaction(async (tx) => {
+    if (accept) await ensureDayFree(tx, profileId, bookingId);
     const result = await tx.bookingRequest.updateMany({
       where,
       data: { status: decision, respondedAt: new Date(), providerResponse: response ?? null },
