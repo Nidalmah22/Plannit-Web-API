@@ -5,11 +5,11 @@ const { createRouter } = require("./ai/router");
 const { trimHistory, systemPrompt, MAX_MESSAGES } = require("./ai/prompt");
 const { inventsPrice } = require("./ai/priceGuard");
 const { claimsBooking } = require("./ai/bookingGuard");
-const { applyUpdates, parseModelOutput, cityKey } = require("./ai/details");
-const { rank, wantedServices, noteFor, costOf, totalNote } = require("./ai/recommend");
+const { applyUpdates, parseModelOutput, isArabic } = require("./ai/details");
+const { listingsFor } = require("./ai/suggestions");
 const { readRequest } = require("./ai/intent");
 const { tidyReply, dropPointer } = require("./ai/tidy");
-const { searchPublicListings, listActiveCategories, PUBLIC_LISTING_WHERE } = require("./marketplace.service");
+const { PUBLIC_LISTING_WHERE } = require("./marketplace.service");
 const { ApiError } = require("../utils/ApiError");
 
 const HISTORY_LIMIT = 50;
@@ -100,60 +100,6 @@ async function bookingsOf(userId) {
   return rows.map((row) => ({ status: row.status, date: row.eventDate.toISOString().slice(0, 10) }));
 }
 
-// Halls that already have an accepted booking on that day
-async function takenHalls(date) {
-  if (!date) return new Set();
-  const rows = await prisma.bookingRequest.findMany({
-    where: { status: "ACCEPTED", eventDate: new Date(date), listingId: { not: null } },
-    select: { listingId: true },
-  });
-  return new Set(rows.map((row) => row.listingId));
-}
-
-const ALL_TAKEN = { ar: "كل القاعات المطابقة محجوزة بهداك اليوم. جرّب تاريخ تاني.", en: "Every matching hall is booked that day. Try another date." };
-
-// Real listings for what this message was looking for, one group for each service
-async function suggestionsFor(updates, request, details, language) {
-  let services = wantedServices(updates, details);
-  if (!services.length && request.show) services = (details.services || []).slice(0, 2);
-  if (!services.length) return [];
-  const [{ categories }, taken] = await Promise.all([listActiveCategories(), takenHalls(details.date)]);
-  const search = async (slug) => {
-    const { listings } = await searchPublicListings({ category: slug, page: 1, limit: 200 });
-    const free = slug === "venues" ? listings.filter((l) => !taken.has(l.id)) : listings;
-    // Booked out where the user wants it: say that, rather than offering another city
-    const inCity = (list) => list.filter((l) => !details.city || cityKey(l.city) === details.city);
-    const allTaken = inCity(listings).length > 0 && !inCity(free).length;
-    return { listings: allTaken ? [] : free, allTaken };
-  };
-  const groups = await Promise.all(
-    services.map(async (slug) => {
-      const category = categories.find((c) => c.slug === slug) || { slug, nameAr: slug, nameEn: slug };
-      const { listings, allTaken } = await search(slug);
-      const found = rank(listings, details);
-      const note = allTaken ? ALL_TAKEN[language] : noteFor(found, details, category, language);
-      return { category: slug, note, listings: found.listings };
-    })
-  );
-  // The total counts every service of the event, not only the ones shown now
-  const cheapest = await Promise.all(
-    (details.services || []).map(async (slug) => {
-      const costs = (await search(slug)).listings.map((l) => costOf(l, details.guests)).filter((c) => c !== null);
-      return costs.length ? Math.min(...costs) : null;
-    })
-  );
-  const total = totalNote(cheapest.filter((c) => c !== null), details.budget, language);
-  if (total) groups.at(-1).note += `\n${total}`;
-  return groups;
-}
-
-// The answer still goes out if the listings cannot be read. Card lines speak the language of `text`.
-const listingsFor = (updates, request, details, text) =>
-  suggestionsFor(updates, request, details, /[\u0600-\u06FF]/.test(text) ? "ar" : "en").catch((error) => {
-    console.error("[ai] listings lookup failed:", error.message);
-    return [];
-  });
-
 // -> { reply, details } or null when no model could answer
 async function answer(messages, language, known, bookings) {
   const now = new Date();
@@ -190,8 +136,7 @@ async function answer(messages, language, known, bookings) {
   );
   if (!result) return null;
   if (accepted) return accepted;
-  const wroteArabic = /[\u0600-\u06FF]/.test(messages.at(-1).content);
-  return { details: known, ...rejected, reply: (claimed ? NO_BOOKING : NO_PRICES)[wroteArabic ? "ar" : language] };
+  return { details: known, ...rejected, reply: (claimed ? NO_BOOKING : NO_PRICES)[isArabic(messages.at(-1).content) ? "ar" : language] };
 }
 
 async function reply(userId, { message, language }) {

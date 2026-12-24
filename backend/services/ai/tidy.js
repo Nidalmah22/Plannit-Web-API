@@ -1,4 +1,5 @@
 // Small repairs to a model's wording before the user sees it.
+const { isArabic } = require("./details");
 
 // "نيرة" is street speech for a dinar that users type; the assistant should answer "دينار"
 const DINAR = /(?:نيرات|نيرة|نيره|نايرا)(?![\u0621-\u064A])/g;
@@ -28,7 +29,7 @@ const BARE = /^(?:تمام|ok|okay)?[.!]?$/i;
 function dropPointer(reply) {
   const text = reply.replace(BELOW, "").replace(BUTTON, "").trim();
   if (text && !(text !== reply && BARE.test(text))) return text;
-  return /[\u0600-\u06FF]/.test(reply) ? "ما في إشي أقدر أعرضه لهالطلب حالياً." : "I have nothing to show for this request right now.";
+  return isArabic(reply) ? "ما في إشي أقدر أعرضه لهالطلب حالياً." : "I have nothing to show for this request right now.";
 }
 
 /** @param {string[]} services the services this message gets cards for */

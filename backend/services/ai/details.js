@@ -181,4 +181,6 @@ function parseModelOutput(text) {
 
 const describeDetails = (details) => (Object.keys(details).length ? JSON.stringify(details) : "nothing yet");
 
-module.exports = { fold, CITY_AR, cityKey, resolveDate, applyUpdates, parseModelOutput, describeDetails, SERVICES };
+const isArabic = (text) => /[\u0600-\u06FF]/.test(text);
+
+module.exports = { isArabic, fold, CITY_AR, cityKey, resolveDate, applyUpdates, parseModelOutput, describeDetails, SERVICES };
