@@ -8,11 +8,13 @@ const { claimsBooking } = require("./ai/bookingGuard");
 const { applyUpdates, parseModelOutput, isArabic } = require("./ai/details");
 const { listingsFor } = require("./ai/suggestions");
 const { readRequest } = require("./ai/intent");
-const { tidyReply, dropPointer } = require("./ai/tidy");
+const { tidyReply, dropPointer, askForService } = require("./ai/tidy");
 const { PUBLIC_LISTING_WHERE } = require("./marketplace.service");
 const { ApiError } = require("../utils/ApiError");
 
 const HISTORY_LIMIT = 50;
+
+const GONE = { ar: "الإعلانات اللي كانت هون ما عادت متاحة.", en: "The listings shown here are no longer available." };
 
 // Used when a model's reply had to be rejected
 const NO_PRICES = {
@@ -20,8 +22,8 @@ const NO_PRICES = {
   en: "All real prices are on the Explore page. Name a service and its cards show below.",
 };
 const NO_BOOKING = {
-  ar: "ما بحجز لحالي. اكبس «احجز» على البطاقة وأكد الطلب بنفسك، وبتتابعه من «حجوزاتي».",
-  en: "I don't book by myself. Press Book on a card and confirm the request; follow it in My bookings.",
+  ar: "ما بحجز لحالي. لما تطلعلك بطاقة الخدمة اكبس «احجز» وأكد الطلب بنفسك، وبتتابعه من «حجوزاتي».",
+  en: "I don't book by myself. When a service card shows, press Book and confirm the request; follow it in My bookings.",
 };
 
 const targets = buildTargets(config.ai);
@@ -61,7 +63,12 @@ async function history(userId) {
     ? await prisma.listing.findMany({ where: { ...PUBLIC_LISTING_WHERE, id: { in: ids } }, select: { id: true } })
     : [];
   const visible = new Set(rows.map((row) => row.id));
-  const current = (groups) => groups?.map((group) => ({ ...group, listings: group.listings.filter((l) => visible.has(l.id)) }));
+  const current = (groups) => groups?.map((group) => {
+    const listings = group.listings.filter((l) => visible.has(l.id));
+    // A line about cards must not outlive all of them
+    const gone = group.listings.length && !listings.length;
+    return { ...group, listings, note: gone ? GONE[isArabic(group.note) ? "ar" : "en"] : group.note };
+  });
   return { messages: messages.map(({ updates, suggestions, ...message }) => ({ ...message, suggestions: current(suggestions) })), details };
 }
 
@@ -74,12 +81,15 @@ async function noteBooking(userId, { bookingId, language }) {
   });
   if (!booking) throw ApiError.notFound("Booking not found");
   const date = booking.eventDate.toISOString().slice(0, 10);
+  // In the language the conversation is in, which may not be the app's
+  const last = await prisma.chatMessage.findFirst({ where: { userId, role: "USER" }, orderBy: [{ createdAt: "desc" }] });
   const content =
-    language === "ar"
+    (last ? isArabic(last.content) : language === "ar")
       ? `انبعت طلب الحجز بتاريخ ${date}. هلأ بانتظار رد صاحب المكان، وبتتابعه من «حجوزاتي».`
       : `Your booking request for ${date} was sent. It waits for the provider's reply; follow it in My bookings.`;
-  const saved = await prisma.chatMessage.findFirst({ where: { userId, role: "ASSISTANT", content } });
-  if (!saved) await prisma.chatMessage.create({ data: { userId, role: "ASSISTANT", content } });
+  // One line per booking, however often the page asks
+  const id = `booked_${bookingId}`;
+  await prisma.chatMessage.upsert({ where: { id }, create: { id, userId, role: "ASSISTANT", content }, update: {} });
 }
 
 async function clear(userId) {
@@ -124,7 +134,7 @@ async function answer(messages, language, known, bookings) {
         const reply = tidyReply(output.reply, updates.addServices);
         // The user's budget may have been said in words ("ألف ونص"), so it counts as theirs
         const theirs = details.budget ? [...messages, { role: "user", content: String(details.budget) }] : messages;
-        if (claimsBooking(reply)) {
+        if (claimsBooking(reply, bookings.length > 0)) {
           claimed = true;
           return false;
         }
@@ -157,7 +167,7 @@ async function reply(userId, { message, language }) {
   const { reply: text, details, updates } = result;
   const suggestions = await listingsFor(updates || {}, readRequest(message), details, text);
   const empty = suggestions.length && suggestions.every((group) => !group.listings.length);
-  const said = empty ? dropPointer(text) : text;
+  const said = empty ? dropPointer(text) : suggestions.length ? text : askForService(text);
   const now = Date.now();
   await prisma.$transaction([
     prisma.chatMessage.createMany({

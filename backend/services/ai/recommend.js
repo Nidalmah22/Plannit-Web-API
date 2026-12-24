@@ -68,15 +68,22 @@ function noteFor({ status, listings }, { city, budget, guests }, category, langu
   return ar ? `هاي من «${name}»${place}:` : `${name}${place}:`;
 }
 
-/** One line when several services were priced: the budget has to cover all of them. */
-function totalNote(cheapest, budget, language) {
-  if (!budget || cheapest.length < 2) return "";
+/**
+ * One line when the event has several services: the budget has to cover all of them.
+ * `missing` names the services with no price to add, so the sum is never passed off as complete.
+ */
+function totalNote(cheapest, budget, language, missing = []) {
+  if (!budget || !cheapest.length || cheapest.length + missing.length < 2) return "";
   const total = cheapest.reduce((sum, cost) => sum + cost, 0);
   const over = total - budget;
   if (language === "ar") {
-    return `أرخص مجموع للخدمات مع بعض: ${total} دينار${over > 0 ? `، أعلى من ميزانيتك بـ ${over}` : ` من ميزانيتك ${budget}`}.`;
+    const rest = over > 0 ? `، أعلى من ميزانيتك بـ ${over}` : missing.length ? "" : ` من ميزانيتك ${budget}`;
+    const without = missing.length ? `، بدون ${missing.join(" و")} لأنه ما إله سعر متاح` : "";
+    return `أرخص مجموع للخدمات مع بعض: ${total} دينار${rest}${without}.`;
   }
-  return `Cheapest total together: ${total} JOD${over > 0 ? `, ${over} over your budget` : ` of your ${budget}`}.`;
+  const rest = over > 0 ? `, ${over} over your budget` : missing.length ? "" : ` of your ${budget}`;
+  const without = missing.length ? `, without ${missing.join(" and ")}, which has no price to add` : "";
+  return `Cheapest total together: ${total} JOD${rest}${without}.`;
 }
 
 module.exports = { rank, wantedServices, noteFor, costOf, totalNote };

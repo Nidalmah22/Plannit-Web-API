@@ -11,16 +11,22 @@ const PRICE = new RegExp(
   // "500 دينار", "1000-1200 JD"
   `(${NUMBER})(?:\\s*[-‐‑–—]\\s*(${NUMBER}))?\\s*${CURRENCY}` +
     // "JOD 800", "$800"
-    `|(?:JODs?|JDs?|\\$)\\s*(${NUMBER})`,
+    `|(?:JODs?|JDs?|\\$)\\s*(${NUMBER})` +
+    // "سعرها 700"
+    `|سعر(?:ها|ه)?\\s+(${NUMBER})`,
   "gi"
 );
+
+const SPLIT = /وزع|توزيع|قسم|تقسيم|split|divide|allocate/i;
 
 function inventsPrice(reply, messages) {
   const mentioned = messages.flatMap((m) =>
     m.role === "user" ? (toAscii(m.content).match(/\d+(?:\.\d+)?/g) || []).map(Number) : []
   );
   const largest = Math.max(0, ...mentioned);
-  const isSplit = /[%٪]/.test(reply);
+  // Dividing the user's own money: parts of it are estimates, not prices
+  const askedToSplit = messages.filter((m) => m.role === "user").slice(-3).some((m) => SPLIT.test(m.content));
+  const isSplit = askedToSplit || /[%٪]/.test(reply);
   return [...toAscii(reply).matchAll(PRICE)]
     .flatMap((match) => match.slice(1).filter(Boolean).map(Number))
     .some((amount) => !mentioned.includes(amount) && !(isSplit && amount <= largest));

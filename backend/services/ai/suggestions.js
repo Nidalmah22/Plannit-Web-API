@@ -45,14 +45,23 @@ async function suggestionsFor(updates, request, details, language) {
       return { category: slug, note, listings: found.listings };
     })
   );
-  // The total counts every service of the event, not only the ones shown now
-  const cheapest = await Promise.all(
+  // The total counts every service of the event, not only the ones shown now, and only
+  // listings that fit: cheapest first, so the first card is the cheapest one that does
+  const priced = await Promise.all(
     (details.services || []).map(async (slug) => {
-      const costs = (await search(slug)).listings.map((l) => costOf(l, details.guests)).filter((c) => c !== null);
-      return costs.length ? Math.min(...costs) : null;
+      const found = rank((await search(slug)).listings, details);
+      const fits = ["within", "nearest", "found"].includes(found.status);
+      const category = categories.find((c) => c.slug === slug);
+      const name = category ? (language === "ar" ? category.nameAr : category.nameEn) : slug;
+      return { name, cost: fits && found.listings[0] ? costOf(found.listings[0], details.guests) : null };
     })
   );
-  const total = totalNote(cheapest.filter((c) => c !== null), details.budget, language);
+  const total = totalNote(
+    priced.filter((p) => p.cost !== null).map((p) => p.cost),
+    details.budget,
+    language,
+    priced.filter((p) => p.cost === null).map((p) => p.name)
+  );
   if (total) groups.at(-1).note += `\n${total}`;
   return groups;
 }

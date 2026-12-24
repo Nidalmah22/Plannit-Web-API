@@ -15,10 +15,10 @@ const SERVICE_WORDS = {
   "cakes-sweets": [ar("كيك|كيكه|جاتو|حلويات"), en("cakes?|sweets")],
   flowers: [ar("ورد|ورود|زهور"), en("flowers?")],
   "djs-music": [ar("دي ?جي|موسيقي|فرقه|زفه"), en("dj|music")],
-  decor: [ar("ديكور|كوشه|تزيين"), en("decor\\w*")],
+  decor: [ar("ديكور|كوشه|تزيين|زينه|تزين(?= (?:ال|لل|ل)?(?:قاعه|صاله))"), en("decor\\w*")],
   dresses: [ar("فستان|فساتين|بدله عروس|بدله العروس"), en("dress\\w*")],
   menswear: [ar("بدله(?! (?:ال)?عروس)|بدلات"), en("suits?")],
-  "beauty-makeup": [ar("ميكب|ميك اب|مكياج|تجميل|صالون|كوافير(?:ه)?|حلاق(?:ه)?|بيزين|تزين"), en("makeup|beauty|salon|coiffeur|hairdresser|barber")],
+  "beauty-makeup": [ar("ميكب|ميك اب|مكياج|تجميل|صالون|كوافير(?:ه)?|حلاق(?:ه)?|بيزين|تزين(?! (?:ال|لل|ل)?(?:قاعه|صاله))"), en("makeup|beauty|salon|coiffeur|hairdresser|barber")],
   invitations: [ar("دعوات|كروت"), en("invitations?")],
   transportation: [ar("سياره|سيارات|باص|باصات|مواصلات"), en("cars?|bus|transport\\w*")],
   studios: [ar("استوديو"), en("studios?")],
@@ -29,7 +29,7 @@ const PATTERNS = Object.entries(SERVICE_WORDS).map(([slug, [arabic, english]]) =
 // Dropped or already arranged, said right before the service ("بدون ورد") or right after it
 // ("التصوير عنا"): the model decides what those mean. The same words elsewhere drop nothing.
 const DROP_BEFORE = new RegExp(
-  `(?:${ar("بطلت|بطلنا|شيل|شيلو|بدون|بلاش|الغي|الغينا|لغينا|عنا|عندنا")}|(?:مش|ما) (?:بدي|بدنا|لازم)|${en("no|without|cancel|remove")})(?: (?:بدي|بدنا|the|a))?\\s*$`
+  `(?:${ar("بطلت|بطلنا|شيل|شيلو|بدون|بلاش|الغي|الغينا|لغينا|بلا|حجزت|حجزنا|(?<!ما )(?:عنا|عندنا)")}|(?:مش|ما) (?:بدي|بدنا|لازم)|${en("no|without|cancel|remove")})(?: (?:بدي|بدنا|the|a))?\\s*$`
 );
 const DROP_AFTER = /^\s*(?:(?:عنا|عندنا)(?=\s*(?:$|[،,.!؟?]| و| بس))|مش (?:لازم|لازمه|بدنا|بدي)(?![\u0621-\u064A]))/;
 

@@ -2,7 +2,7 @@
 const { isArabic } = require("./details");
 
 // "نيرة" is street speech for a dinar that users type; the assistant should answer "دينار"
-const DINAR = /(?:نيرات|نيرة|نيره|نايرا)(?![\u0621-\u064A])/g;
+const DINAR = /(?<![\u0621-\u064A])([وف]?(?:[بلك]?ال|لل|[بل])?)(?:نيرات|نيرة|نيره|نايرا)(?![\u0621-\u064A])/g;
 const DINAR_EN = /\bnairas?\b/gi;
 // Gulf "you want", which one model uses although the prompt forbids it
 const WANT = /(?<![\u0621-\u064A])تبي(ه)?(?![\u0621-\u064A])/g;
@@ -32,10 +32,18 @@ function dropPointer(reply) {
   return isArabic(reply) ? "ما في إشي أقدر أعرضه لهالطلب حالياً." : "I have nothing to show for this request right now.";
 }
 
+/** No card was shown at all: there is nothing below to point at, so ask what they want. */
+function askForService(reply) {
+  const text = reply.replace(BELOW, "").trim();
+  if (text === reply.trim()) return reply;
+  const ask = isArabic(reply) ? "احكيلي شو الخدمة اللي بدك ياها وبطلعلك الخيارات." : "Tell me which service you want and I will show the options.";
+  return text && !BARE.test(text) ? `${text} ${ask}` : ask;
+}
+
 /** @param {string[]} services the services this message gets cards for */
 function tidyReply(reply, services = []) {
   const text = reply
-    .replace(DINAR, "دينار")
+    .replace(DINAR, "$1دينار")
     .replace(DINAR_EN, "dinar")
     .replace(WANT, (_, it) => (it ? "بدك ياه" : "بدك"))
     .replace(CAN_I, "$1بقدر")
@@ -45,4 +53,4 @@ function tidyReply(reply, services = []) {
   return services.length && !services.includes("venues") ? text.replace(POINTER, "$1") : text;
 }
 
-module.exports = { tidyReply, dropPointer };
+module.exports = { tidyReply, dropPointer, askForService };
