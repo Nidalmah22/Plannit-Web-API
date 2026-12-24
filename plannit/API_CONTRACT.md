@@ -23,10 +23,10 @@ Requires `Authorization: Bearer <token>`. Limit: 10 messages per minute for each
 
 **Response `200 OK`:**
 ```json
-{ "success": true, "data": { "reply": "…", "mode": "live", "details": { "eventType": "engagement", "city": "irbid", "date": "2026-12-26", "guests": 150, "budget": 1500, "services": ["venue"] } } }
+{ "success": true, "data": { "reply": "…", "mode": "live", "details": { "eventType": "engagement", "city": "irbid", "date": "2026-12-26", "guests": 150, "budget": 1500, "services": ["venues"] } } }
 ```
 `details` is what the server remembers about the event; every field is optional. Dates are computed by
-the server in Amman time, and `city` and `services` are fixed keys.
+the server in Amman time, and `city` is a fixed key and `services` are category slugs.
 
 When no AI provider can answer: `{ "reply": null, "mode": "unavailable", "details": { … } }`, and nothing is saved.
 
