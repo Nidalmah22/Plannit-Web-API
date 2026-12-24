@@ -18,11 +18,14 @@ import {
   SparklesIcon,
   XIcon,
 } from "../components/Icons";
-import { sendChat } from "../services/api";
+import { clearChatHistory, getChatHistory, sendChat } from "../services/api";
 import { FALLBACK_IMG, handleImgError } from "../utils/images";
 import logo2 from "../assets/logo2.png";
 
-const nowTime = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const timeOf = (date) => date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const nowTime = () => timeOf(new Date());
+// Added to a message so the assistant knows about an image it cannot see
+const IMAGE_NOTE = "\n[attached image]";
 const quickIcons = ["📍", "✨", "ℹ️"];
 
 const promptTemplates = {
@@ -52,6 +55,7 @@ export default function Chat() {
   ]);
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [historyReady, setHistoryReady] = useState(false);
   const [attachedImg, setAttachedImg] = useState(null);
   const [isListening, setIsListening] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
@@ -77,16 +81,41 @@ export default function Chat() {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isLoading]);
 
+  // The saved conversation is shown under the greeting
+  useEffect(() => {
+    let active = true;
+    const chat = chatRef.current;
+    getChatHistory()
+      .then(({ messages: saved }) => {
+        if (!active || chat !== chatRef.current) return;
+        setMessages((prev) => [
+          prev[0],
+          ...saved.map((m) => ({
+            id: m.id,
+            sender: m.role === "user" ? "user" : "ai",
+            text: m.content.replace(IMAGE_NOTE, ""),
+            time: timeOf(new Date(m.createdAt)),
+          })),
+        ]);
+      })
+      // Without the history the chat still works
+      .catch((err) => console.error(err))
+      .finally(() => active && setHistoryReady(true));
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Auto-send if user clicked "Ask AI About This" from a service card
   useEffect(() => {
     const initialPrompt = location.state?.initialPrompt;
-    if (initialPrompt && !consumedPromptRef.current) {
+    if (historyReady && initialPrompt && !consumedPromptRef.current) {
       consumedPromptRef.current = true;
       handleSend(initialPrompt);
       navigate(location.pathname, { replace: true, state: {} });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.state]);
+  }, [location.state, historyReady]);
 
   useEffect(() => {
     if (!servicesDrawerOpen) return undefined;
@@ -104,7 +133,7 @@ export default function Chat() {
   const handleSend = async (preset) => {
     const raw = typeof preset === "string" ? preset : inputValue;
     const text = raw.trim();
-    if ((!text && !attachedImg) || sendingRef.current) return;
+    if ((!text && !attachedImg) || sendingRef.current || !historyReady) return;
     sendingRef.current = true;
     const chat = chatRef.current;
 
@@ -117,8 +146,7 @@ export default function Chat() {
       time: nowTime(),
     };
 
-    const history = [...messages, userMsg];
-    setMessages(history);
+    setMessages((prev) => [...prev, userMsg]);
     setInputValue("");
     setAttachedImg(null);
     setTemplatesOpen(false);
@@ -130,16 +158,7 @@ export default function Chat() {
     };
 
     try {
-      const apiMessages = history
-        // Error and "unavailable" notices are not part of the conversation
-        .filter((m) => !["error", "busy", "unavailable"].includes(m.kind))
-        .map((m) => ({
-          role: m.sender === "ai" ? "assistant" : "user",
-          // The assistant cannot see images, so it is told one was attached
-          content: m.image ? `${getText(m)}\n[attached image]` : getText(m),
-        }));
-
-      const result = await sendChat(apiMessages, language);
+      const result = await sendChat(userMsg.image ? `${finalText}${IMAGE_NOTE}` : finalText, language);
       addAnswer(
         result.mode === "live"
           ? { text: result.reply }
@@ -156,7 +175,16 @@ export default function Chat() {
     }
   };
 
-  const handleResetChat = () => {
+  const handleResetChat = async () => {
+    // Waiting for a reply: it would be saved after the clear
+    if (sendingRef.current) return;
+    try {
+      await clearChatHistory();
+    } catch (err) {
+      console.error(err);
+      pushToast(t.aiError);
+      return;
+    }
     chatRef.current += 1;
     sendingRef.current = false;
     setIsLoading(false);
@@ -314,7 +342,7 @@ export default function Chat() {
                 {msg.time}
               </span>
 
-              {index === 0 && msg.kind === "greeting" && messages.length === 1 && (
+              {index === 0 && historyReady && msg.kind === "greeting" && messages.length === 1 && (
                 <div className="flex flex-wrap gap-2 mt-2 ms-10">
                   {t.quickReplies.map((label, i) => (
                     <button
@@ -476,7 +504,7 @@ export default function Chat() {
             <button
               type="button"
               onClick={() => handleSend()}
-              disabled={isLoading || (!inputValue.trim() && !attachedImg)}
+              disabled={isLoading || !historyReady || (!inputValue.trim() && !attachedImg)}
               className="w-11 h-11 rounded-full bg-gradient-to-r from-[#6036de] to-[#9b2fd9] text-white shadow-cosmic hover:opacity-95 transition disabled:opacity-45 disabled:cursor-not-allowed flex items-center justify-center shrink-0"
               aria-label="Send"
             >

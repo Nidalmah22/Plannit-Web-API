@@ -39,7 +39,7 @@ async function newUser() {
 }
 
 const ok = (content) => new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
-const ask = (content = "مرحبا") => ({ messages: [{ role: "user", content }], language: "ar" });
+const ask = (message = "مرحبا") => ({ message, language: "ar" });
 
 before(async () => {
   server = app.listen(0);
@@ -80,24 +80,15 @@ test("a signed-in user gets a reply, and the phone number never leaves the serve
 
 test("bad input is rejected before any provider is called", async () => {
   const token = await newUser();
-  for (const body of [
-    {},
-    { messages: [] },
-    { messages: [{ role: "system", content: "x" }] },
-    { messages: [{ role: "user", content: "   " }] },
-    { messages: [{ role: "user", content: "x".repeat(4001) }] },
-    { messages: [{ role: "assistant", content: "only the assistant" }] },
-    { messages: Array.from({ length: 31 }, () => ({ role: "user", content: "a" })) },
-  ]) {
+  for (const body of [{}, { message: "" }, { message: "   " }, { message: 5 }, { message: "x".repeat(4001) }, { message: "a", language: "fr" }]) {
     const res = await call(body, token);
     assert.equal(res.status, 400, JSON.stringify(body).slice(0, 80));
   }
   assert.equal(providerCalls.length, 0);
 });
 
-test("a long Arabic conversation is accepted (above the 10kb default limit)", async () => {
-  const messages = Array.from({ length: 11 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: "س".repeat(1500) }));
-  const res = await call({ messages }, await newUser());
+test("the longest allowed message is accepted (above the 10kb default limit)", async () => {
+  const res = await call(ask("😀".repeat(2000)), await newUser());
   assert.equal(res.status, 200, JSON.stringify(res.json));
 });
 

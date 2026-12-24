@@ -16,19 +16,23 @@ Requires `Authorization: Bearer <token>`. Limit: 10 messages per minute for each
 
 **Request body:**
 ```json
-{
-  "messages": [{ "role": "user", "content": "بدي أعمل خطوبة بإربد" }],
-  "language": "ar"
-}
+{ "message": "بدي أعمل خطوبة بإربد", "language": "ar" }
 ```
-- `messages`: 1 to 30 items (`role`: `"user" | "assistant"`, `content`: 1 to 4000 characters). The last one is from the user.
+- `message`: 1 to 4000 characters. The server keeps the conversation.
 - `language`: `"ar" | "en"`.
 
 **Response `200 OK`:**
 ```json
 { "success": true, "data": { "reply": "…", "mode": "live" } }
 ```
-When no AI provider can answer: `{ "reply": null, "mode": "unavailable" }`.
+When no AI provider can answer: `{ "reply": null, "mode": "unavailable" }`, and nothing is saved.
+
+### `GET /api/chat/history`
+The signed-in user's latest 50 messages, oldest first:
+`{ "messages": [{ "id", "role": "user" | "assistant", "content", "createdAt" }] }`.
+
+### `DELETE /api/chat/history`
+Deletes the signed-in user's conversation ("New chat").
 
 Providers and keys are set in `backend/.env` (see `backend/.env.example`). Phone numbers and
 emails are removed before text is sent to a provider.

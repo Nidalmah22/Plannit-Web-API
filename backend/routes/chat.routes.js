@@ -1,4 +1,5 @@
-// POST /api/chat: the AI planner. Signed-in users only, limited per user.
+// The AI planner: POST /api/chat, and GET/DELETE /api/chat/history.
+// Signed-in users only, and always their own conversation.
 const express = require("express");
 const { requireAuth } = require("../middlewares/auth");
 const validate = require("../middlewares/validate");
@@ -8,6 +9,9 @@ const chatController = require("../controllers/chat.controller");
 
 const router = express.Router();
 
-router.post("/", requireAuth, aiLimiter, validate(chatSchema), chatController.send);
+router.use(requireAuth);
+router.get("/history", chatController.history);
+router.delete("/history", chatController.clear);
+router.post("/", aiLimiter, validate(chatSchema), chatController.send);
 
 module.exports = router;
