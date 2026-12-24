@@ -223,3 +223,12 @@ test("the total does not borrow a hall that is too small", async () => {
   const res = await call("POST", "/chat", acc.b, { message: "بدي قاعة وفيديو", language: "ar" });
   assert.doesNotMatch(res.json.data.suggestions.map((g) => g.note).join(" "), /340/);
 });
+
+test("services in the wrong shape do not break the answer, and a garbled one asks to try again", async () => {
+  const fresh = await register("shapes"); // the others are near their per-minute limit
+  answer = model("تمام.", { addServices: "venues" });
+  assert.equal((await say(fresh, "مرحبا")).json.data.reply, "تمام.");
+  answer = () => new Response(JSON.stringify({ choices: [{ message: { content: "{ broken" } }] }), { status: 200 });
+  const res = await say(fresh, "مرحبا");
+  assert.match(res.json.data.reply, /جرّب/);
+});

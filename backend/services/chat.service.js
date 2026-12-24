@@ -16,6 +16,9 @@ const HISTORY_LIMIT = 50;
 
 const GONE = { ar: "الإعلانات اللي كانت هون ما عادت متاحة.", en: "The listings shown here are no longer available." };
 
+// Used when no reply could even be read
+const TRY_AGAIN = { ar: "ما زبط الرد هالمرة، جرّب كمان مرة.", en: "That reply did not come through, please try again." };
+
 // Used when a model's reply had to be rejected
 const NO_PRICES = {
   ar: "الأسعار الحقيقية كلها على صفحة «استكشف». ولما تحكيلي شو الخدمة بتطلعلك البطاقات تحت.",
@@ -124,17 +127,20 @@ async function answer(messages, language, known, bookings) {
         const output = parseModelOutput(text);
         if (!output) return false;
         // A service named in the message is recorded even when the model missed it
-        // A model list that shares nothing with the words ("بيزين" read as catering) is dropped
-        const theirServices = output.updates.addServices || [];
-        const misread = request.services.length && !theirServices.some((slug) => request.services.includes(slug));
+        // A model list that shares nothing with the words ("بيزين" read as catering) is dropped.
+        // A hall alone proves nothing: it is often just where the other service happens.
+        const theirServices = Array.isArray(output.updates.addServices) ? output.updates.addServices : [];
+        const misread =
+          request.services.some((slug) => slug !== "venues") && !theirServices.some((slug) => request.services.includes(slug));
         const named = [...new Set([...(misread ? [] : theirServices), ...request.services])];
-        const updates = named.length ? { ...output.updates, addServices: named } : output.updates;
+        const updates = { ...output.updates, addServices: named };
+        if (!named.length) delete updates.addServices;
         const details = applyUpdates(known, updates, now, messages.at(-1).content);
         rejected = { details, updates };
         const reply = tidyReply(output.reply, updates.addServices);
         // The user's budget may have been said in words ("ألف ونص"), so it counts as theirs
         const theirs = details.budget ? [...messages, { role: "user", content: String(details.budget) }] : messages;
-        if (claimsBooking(reply, bookings.length > 0)) {
+        if (claimsBooking(reply, bookings)) {
           claimed = true;
           return false;
         }
@@ -146,7 +152,8 @@ async function answer(messages, language, known, bookings) {
   );
   if (!result) return null;
   if (accepted) return accepted;
-  return { details: known, ...rejected, reply: (claimed ? NO_BOOKING : NO_PRICES)[isArabic(messages.at(-1).content) ? "ar" : language] };
+  const fallback = claimed ? NO_BOOKING : rejected ? NO_PRICES : TRY_AGAIN;
+  return { details: known, ...rejected, reply: fallback[isArabic(messages.at(-1).content) ? "ar" : language] };
 }
 
 async function reply(userId, { message, language }) {

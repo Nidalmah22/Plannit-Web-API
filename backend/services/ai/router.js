@@ -4,7 +4,7 @@
 const { callTarget } = require("./providers");
 
 const DEADLINE_MS = 20000; // the browser gives up at 30s
-const ATTEMPT_MS = 9000;
+const ATTEMPT_MS = 6000; // leaves time for another provider when one hangs
 
 function cooldownMs(error) {
   if (error.status === 429) return Math.min(error.retryAfterMs || 60000, 60 * 60 * 1000);
@@ -55,7 +55,8 @@ function createRouter(groups, { call, now = Date.now, log = console.warn, deadli
       }
       const counted = new Set();
 
-      for (const { index, target } of queue) {
+      for (let next = 0; next < queue.length; next += 1) {
+        const { index, target } = queue[next];
         const left = deadlineMs - (now() - started);
         if (left < 1000) break;
         if (!counted.has(index)) {
@@ -76,6 +77,11 @@ function createRouter(groups, { call, now = Date.now, log = console.warn, deadli
           else passing.add(target);
           // Names only: never the conversation or the provider's answer
           log(`[ai] ${target.provider}/${target.model} failed: ${error.reason || error.message}`);
+          // A provider that hangs is likely to hang again: try the others before its other models
+          if (error.reason === "timeout") {
+            const rest = queue.splice(next + 1);
+            queue.push(...rest.filter((q) => q.index !== index), ...rest.filter((q) => q.index === index));
+          }
         }
       }
       return rejected ? { rejected: true } : null;

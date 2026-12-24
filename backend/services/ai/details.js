@@ -1,9 +1,9 @@
 // What the assistant remembers about the event being planned. The model reports what the
 // user meant; everything here is checked, and dates are computed, before it is stored.
 const CITIES = {
-  amman: ["عمان", "amman", "3amman", "aman"],
-  irbid: ["اربد", "irbid", "irbed", "erbid"],
-  zarqa: ["الزرقاء", "الزرقا", "zarqa", "zarka"],
+  amman: ["عمان", "العاصمه", "amman", "3amman", "aman"],
+  irbid: ["اربد", "الرمثا", "irbid", "irbed", "erbid", "ramtha"],
+  zarqa: ["الزرقاء", "الزرقا", "الرصيفه", "zarqa", "zarka"],
   balqa: ["البلقاء", "السلط", "balqa", "salt", "as-salt"],
   madaba: ["مادبا", "madaba"],
   karak: ["الكرك", "karak", "kerak"],
@@ -69,7 +69,8 @@ function cityKey(name) {
   if (typeof name !== "string") return null;
   const text = fold(name).replace(/^(محافظه|مدينه)\s+/, "");
   // "بإربد" / "بالزرقا" mean "in Irbid" / "in Zarqa"
-  const candidates = [text, text.replace(/^ب/, ""), text.replace(/^بال/, "ال")];
+  const bare = text.replace(/^(في|على|ع)\s+/, "").replace(/^جبل\s+/, "");
+  const candidates = [bare, bare.replace(/^ب/, ""), bare.replace(/^(بال|عال|لل)/, "ال"), bare.replace(/^[عل]/, "")];
   // "الزرقاء الجديدة" and "عمان الغربية" are areas named after their city
   const first = candidates.flatMap((c) => [c, c.split(/\s+/)[0].replace(/ا?ء$/, "ا")]);
   return first.map((c) => CITY_BY_NAME.get(c)).find(Boolean) || null;
@@ -82,24 +83,46 @@ function ammanToday(now) {
 }
 const iso = (date) => date.toISOString().slice(0, 10);
 
-/** @param {{weekday?: string, inDays?: number, day?: number, month?: number, year?: number}} meaning */
-function resolveDate(meaning, now = new Date()) {
+/**
+ * @param {{weekday?: string, nth?: number, inDays?: number, day?: number, month?: number, year?: number}} meaning
+ * @param {string} [stored] the date already saved: "make it the 15th" keeps its month
+ */
+function resolveDate(meaning, now = new Date(), stored) {
   if (!meaning || typeof meaning !== "object") return null;
   const today = ammanToday(now);
-  const { weekday, inDays, day, month, year } = meaning;
+  const { weekday, nth, inDays, day, month, year } = meaning;
+  const target = typeof weekday === "string" ? WEEKDAYS.indexOf(weekday.toLowerCase()) : -1;
+  const valid = (date) => (date && date >= today && date - today < 1100 * DAY_MS ? iso(date) : null);
+  // A date in the named month, this year or, once it has passed, next year
+  const inMonth = (dateOf) => {
+    let date = dateOf(Number.isInteger(year) ? year : today.getUTCFullYear());
+    if (date && date < today && !Number.isInteger(year)) date = dateOf(today.getUTCFullYear() + 1);
+    return valid(date);
+  };
+  const exact = (y, m, d) => {
+    const date = new Date(Date.UTC(y, m - 1, d));
+    return date.getUTCDate() === d && date.getUTCMonth() === (m - 1) % 12 ? date : null;
+  };
 
-  if (Number.isInteger(day) && Number.isInteger(month)) {
-    const build = (y) => {
-      const date = new Date(Date.UTC(y, month - 1, day));
-      return date.getUTCDate() === day && date.getUTCMonth() === month - 1 ? date : null;
-    };
-    let date = build(Number.isInteger(year) ? year : today.getUTCFullYear());
-    if (date && date < today && !Number.isInteger(year)) date = build(today.getUTCFullYear() + 1);
-    return date && date >= today && date - today < 1100 * DAY_MS ? iso(date) : null;
+  if (Number.isInteger(day)) {
+    if (Number.isInteger(month)) return month >= 1 && month <= 12 ? inMonth((y) => exact(y, month, day)) : null;
+    const saved = stored ? new Date(`${stored}T00:00:00Z`) : null;
+    const from = saved && saved >= today ? saved : today;
+    const y = from.getUTCFullYear();
+    const m = from.getUTCMonth() + 1;
+    const here = exact(y, m, day);
+    // Without a saved date, a day already gone this month means next month
+    return valid(here && here >= today ? here : exact(y, m + 1, day));
   }
-  if (typeof weekday === "string") {
-    const target = WEEKDAYS.indexOf(weekday.toLowerCase());
-    if (target < 0) return null;
+  // "The first Friday of March"
+  if (target >= 0 && Number.isInteger(month) && month >= 1 && month <= 12) {
+    const week = Number.isInteger(nth) && nth >= 1 && nth <= 4 ? nth : 1;
+    return inMonth((y) => {
+      const first = new Date(Date.UTC(y, month - 1, 1)).getUTCDay();
+      return new Date(Date.UTC(y, month - 1, 1 + ((target - first + 7) % 7) + (week - 1) * 7));
+    });
+  }
+  if (target >= 0) {
     // The next such day after today: "Thursday" said on a Thursday is a week away
     const ahead = ((target - today.getUTCDay() + 6) % 7) + 1;
     return iso(new Date(today.getTime() + ahead * DAY_MS));
@@ -116,7 +139,7 @@ const FIELDS = {
   city: (v) => cityKey(v),
   guests: (v) => wholeNumber(v, 20000),
   budget: (v) => wholeNumber(v, 10000000),
-  date: (v, now) => resolveDate(v, now),
+  date: (v, now, stored) => resolveDate(v, now, stored),
 };
 
 // "غدا" is lunch in Jordanian speech; "غداً" with its tanween, "بكرا" and "بكره" are tomorrow
@@ -132,7 +155,7 @@ function applyUpdates(current, updates, now = new Date(), message = "") {
     if (name === "date" && updates.date?.inDays === 1 && saysLunchNotTomorrow(message)) continue;
     if (updates[name] === null) delete next[name];
     else {
-      const value = read(updates[name], now);
+      const value = read(updates[name], now, next.date);
       if (value !== null) next[name] = value;
     }
   }

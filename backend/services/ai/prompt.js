@@ -94,7 +94,7 @@ Output: one JSON object and nothing else: {"reply": "your message to the user", 
 - "city": as the user wrote it
 - "guests": whole number (for a range, the higher end)
 - "budget": whole number of JOD ("ألف ونص" is 1500). Only what the user can spend: a listing price they quote is not their budget
-- "date": the meaning only, never a computed date: {"weekday":"thursday"} or {"inDays":1} or {"day":15,"month":2}
+- "date": the meaning only, never a computed date: {"weekday":"thursday"} or {"inDays":1} or {"day":15,"month":2}; a day with no month is {"day":15}; "أول/تاني جمعة بشهر 3" is {"weekday":"friday","month":3,"nth":1 or 2}
 - "addServices" / "removeServices": from ${SERVICES.join(", ")} (venues = قاعة, catering covers food and "ضيافة", djs-music = دي جي, decor covers "كوشة")
 - set a field to null if the user cancelled it; "reset": true only if they drop the whole plan.
 Never guess a value the user did not give.

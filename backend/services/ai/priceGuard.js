@@ -17,7 +17,8 @@ const PRICE = new RegExp(
   "gi"
 );
 
-const SPLIT = /وزع|توزيع|قسم|تقسيم|split|divide|allocate/i;
+// "قسمهم", "أوزعهم", "تقسيم الميزانية"; not "بقسم القاعات" (the halls section)
+const SPLIT = /(?<![\u0621-\u064A])(?:[أاتني](?:وزع|قس[ّ]?م)(?:ه|ها|هم|وا|ي)?|(?:وزع|قس[ّ]?م)(?:ه|ها|هم))(?![\u0621-\u064A])|توزيع|تقسيم|\b(?:split|divide|allocate)\b/i;
 
 function inventsPrice(reply, messages) {
   const mentioned = messages.flatMap((m) =>

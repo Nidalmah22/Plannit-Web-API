@@ -6,6 +6,9 @@ const { inventsPrice } = require("../services/ai/priceGuard");
 const { readRequest } = require("../services/ai/intent");
 const { tidyReply, askForService } = require("../services/ai/tidy");
 const { totalNote } = require("../services/ai/recommend");
+const { resolveDate, cityKey } = require("../services/ai/details");
+const { createRouter } = require("../services/ai/router");
+const { ProviderError } = require("../services/ai/providers");
 
 test("a total says what it leaves out and never calls a partial sum within budget", () => {
   const note = totalNote([400], 2000, "ar", ["تصوير الفيديو"]);
@@ -21,9 +24,18 @@ test("a claim that a request went out is caught", () => {
   const unlessSent = ["انبعت طلبك", "تم إرسال طلبك", "Your booking request was sent"];
   for (const reply of [...always, ...unlessSent]) assert.equal(claimsBooking(reply), true, reply);
   // With a real request on file, saying it was sent is the truth
-  for (const reply of unlessSent) assert.equal(claimsBooking(reply, true), false, reply);
-  for (const reply of always) assert.equal(claimsBooking(reply, true), true, reply);
+  for (const reply of unlessSent) assert.equal(claimsBooking(reply, [{ status: "PENDING" }]), false, reply);
+  for (const reply of always) assert.equal(claimsBooking(reply, [{ status: "PENDING" }]), true, reply);
   assert.equal(claimsBooking("لسا ما انبعت طلبك"), false);
+});
+
+test("a real accepted booking may be called confirmed", () => {
+  for (const reply of ["تم تأكيد حجزك من صاحب القاعة.", "حجزك مؤكد.", "Your booking is confirmed."]) {
+    assert.equal(claimsBooking(reply, [{ status: "PENDING" }]), true, reply);
+    assert.equal(claimsBooking(reply, [{ status: "ACCEPTED" }]), false, reply);
+  }
+  assert.equal(claimsBooking("بعد ما تم تأكيد الطلب بتوصلك رسالة."), false);
+  assert.equal(claimsBooking("حجزتلك القاعة", [{ status: "ACCEPTED" }]), true);
 });
 
 test("only the currency word is rewritten", () => {
@@ -54,4 +66,60 @@ test("with no card at all the reply asks which service instead of pointing below
   assert.doesNotMatch(out, /تحت/);
   assert.match(out, /^أكيد\. احكيلي/);
   assert.equal(askForService("قديش المعازيم؟"), "قديش المعازيم؟");
+});
+
+test("a day, a first Friday and a city said with a preposition are all saved", () => {
+  const now = new Date("2026-12-24T09:00:00Z");
+  assert.equal(resolveDate({ day: 15 }, now, "2027-03-02"), "2027-03-15");
+  assert.equal(resolveDate({ day: 15 }, now), "2027-01-15");
+  assert.equal(resolveDate({ day: 28 }, now), "2026-12-28");
+  assert.equal(resolveDate({ weekday: "friday", month: 3 }, now), "2027-03-05");
+  assert.equal(resolveDate({ weekday: "friday", month: 3, nth: 2 }, now), "2027-03-12");
+  const cities = { "عالعقبة": "aqaba", "بالرمثا": "irbid", "للزرقا": "zarqa", "في عمان": "amman", "العاصمة": "amman", "عمان": "amman", "عجلون": "ajloun" };
+  for (const [said, key] of Object.entries(cities)) assert.equal(cityKey(said), key, said);
+});
+
+test("saying no to a service in other words adds nothing, and decorating the hall adds decor", () => {
+  for (const message of ["ما في داعي للدي جي", "مش محتاجين تصوير", "ما لزوم للورد"]) assert.deepEqual(readRequest(message).services, [], message);
+  assert.deepEqual(readRequest("بدي حدا يزين القاعة بإربد").services, ["venues", "decor"]);
+  assert.equal(readRequest("قديش بيطلع كله؟").show, true);
+});
+
+test("a provider that hangs hands over to the next provider", async () => {
+  const calls = [];
+  const router = createRouter([[{ model: "a" }, { model: "b" }], [{ model: "c" }]], {
+    log: () => {},
+    call: async (t) => {
+      calls.push(t.model);
+      if (t.model === "c") return "ok";
+      throw new ProviderError("timeout");
+    },
+  });
+  assert.deepEqual(await router.complete([]), { reply: "ok" });
+  assert.deepEqual(calls, ["a", "c"]);
+});
+
+test("only a pointer to the cards is removed, not every use of 'under'", () => {
+  for (const reply of ["لا تقلق، كل إشي تحت السيطرة.", "خلي الورد تحت العشرة بالمية من الميزانية.", "Keep flowers below 10% of your budget.", "بدك القاعة مفتوحة ولا تحت سقف؟"]) {
+    assert.equal(askForService(reply), reply);
+  }
+});
+
+test("the word for a section is not a request to split, and the user's own request can be mentioned", () => {
+  assert.equal(inventsPrice("القاعة بتكلف 700 دينار", [{ role: "user", content: "معي 3000، شو في بقسم القاعات؟" }]), true);
+  assert.equal(claimsBooking("إنت بعتت طلب بتاريخ 2027-03-10 وبعده بالانتظار.", [{ status: "PENDING" }]), false);
+  assert.equal(claimsBooking("بعد ما يقبل صاحب القاعة بيكون تم الحجز."), false);
+});
+
+test("more ways of saying no, and more words for the same services", () => {
+  const nothing = [
+    "I don't need a photographer", "we don't want a DJ", "ما عاد بدي قاعة", "ما بلزمنا ورد", "الورد مش ضروري",
+    "شيلي الورد", "ألغيلي الكيك", "بدون لا ورد ولا دي جي",
+  ];
+  for (const message of nothing) assert.deepEqual(readRequest(message).services, [], message);
+  assert.deepEqual(readRequest("ما حجزت قاعة لسا").services, ["venues"]);
+  assert.deepEqual(readRequest("لسا ما حجزنا مصور").services, ["photography"]);
+  assert.deepEqual(readRequest("بدنا ديجيه للقاعة").services, ["venues", "djs-music"]);
+  assert.deepEqual(readRequest("بدنا مناسف وكنافة بالقاعة").services, ["venues", "catering", "cakes-sweets"]);
+  assert.equal(cityKey("جبل عمان"), "amman");
 });
