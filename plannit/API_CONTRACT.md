@@ -23,16 +23,19 @@ Requires `Authorization: Bearer <token>`. Limit: 10 messages per minute for each
 
 **Response `200 OK`:**
 ```json
-{ "success": true, "data": { "reply": "…", "mode": "live" } }
+{ "success": true, "data": { "reply": "…", "mode": "live", "details": { "eventType": "engagement", "city": "irbid", "date": "2026-12-26", "guests": 150, "budget": 1500, "services": ["venue"] } } }
 ```
-When no AI provider can answer: `{ "reply": null, "mode": "unavailable" }`, and nothing is saved.
+`details` is what the server remembers about the event; every field is optional. Dates are computed by
+the server in Amman time, and `city` and `services` are fixed keys.
+
+When no AI provider can answer: `{ "reply": null, "mode": "unavailable", "details": { … } }`, and nothing is saved.
 
 ### `GET /api/chat/history`
 The signed-in user's latest 50 messages, oldest first:
-`{ "messages": [{ "id", "role": "user" | "assistant", "content", "createdAt" }] }`.
+`{ "messages": [{ "id", "role": "user" | "assistant", "content", "createdAt" }], "details": { … } }`.
 
 ### `DELETE /api/chat/history`
-Deletes the signed-in user's conversation ("New chat").
+Deletes the signed-in user's conversation and the remembered event details ("New chat").
 
 Providers and keys are set in `backend/.env` (see `backend/.env.example`). Phone numbers and
 emails are removed before text is sent to a provider.

@@ -71,6 +71,9 @@ test("callTarget sends each provider its own request and strips hidden reasoning
   assert.equal(by("openai/gpt-oss-120b").body.reasoning_effort, "low");
   assert.equal(by("openai/gpt-oss-120b").body.include_reasoning, false);
   assert.equal(by("qwen/qwen3.8-27b").body.reasoning_effort, "none");
+  for (const model of ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "gemini-3.5-flash-lite"]) {
+    assert.deepEqual(by(model).body.response_format, { type: "json_object" }, model);
+  }
   assert.equal(by("gemini-3.5-flash-lite").url, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
   assert.equal(by("@cf/google/gemma-4-26b-a4b-it").url, "https://api.cloudflare.com/client/v4/accounts/acc/ai/v1/chat/completions");
   assert.equal(by("@cf/google/gemma-4-26b-a4b-it").auth, "Bearer c");

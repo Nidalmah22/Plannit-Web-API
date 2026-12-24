@@ -78,6 +78,7 @@ model User {
   notifications Notification[]
   // The AI planner conversation (relation field only, no column)
   chatMessages ChatMessage[]
+  chatMemory   ChatEventMemory?
   // Admin audit log entries (relation fields only, no columns)
   adminActions  AdminAuditLog[] @relation("AuditActor")
   auditEntries  AdminAuditLog[] @relation("AuditTarget")
@@ -492,6 +493,8 @@ model ChatMessage {
   id        String   @id @default(cuid())
   role      ChatRole
   content   String
+  // For the assistant: the event details this answer recorded, replayed to the model
+  updates   Json?
   createdAt DateTime @default(now())
 
   // Deleting the account deletes its conversation
@@ -499,4 +502,12 @@ model ChatMessage {
   user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+}
+
+// What the assistant remembers about the event being planned in the chat
+model ChatEventMemory {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  details   Json
+  updatedAt DateTime @updatedAt
 }

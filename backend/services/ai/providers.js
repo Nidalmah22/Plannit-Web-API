@@ -15,7 +15,7 @@ const cloudflareUrl = (accountId) =>
 // Reasoning models spend tokens "thinking" before they answer: keep that small or off,
 // otherwise a short reply limit can be used up and the reply comes back empty
 function groqParams(model) {
-  const base = { max_completion_tokens: 900 };
+  const base = { max_completion_tokens: 900, response_format: { type: "json_object" } };
   if (model.startsWith("openai/gpt-oss")) return { ...base, reasoning_effort: "low", include_reasoning: false };
   if (model.startsWith("qwen/")) return { ...base, reasoning_effort: "none" };
   return base;
@@ -40,7 +40,7 @@ function buildTargets(settings) {
     groups.push(
       list(settings.geminiModels, DEFAULT_MODELS.gemini).map((model) => ({
         provider: "gemini", model, url: GEMINI_URL, key: settings.geminiApiKey,
-        params: { max_tokens: 900, reasoning_effort: "low" },
+        params: { max_tokens: 900, reasoning_effort: "low", response_format: { type: "json_object" } },
       }))
     );
   }

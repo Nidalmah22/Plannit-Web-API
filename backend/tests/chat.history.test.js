@@ -73,7 +73,8 @@ test("messages are saved in order and sent to the model next time", async () => 
   assert.deepEqual(contents(await history(token)), [
     ["user", "بدي خطوبة"], ["assistant", "أهلين"], ["user", "200 معزوم"], ["assistant", "وين؟"],
   ]);
-  assert.deepEqual(sent[1].slice(1).map((m) => m.content), ["بدي خطوبة", "أهلين", "200 معزوم"]);
+  // Earlier answers go back in the format the model is asked to write
+  assert.deepEqual(sent[1].slice(1).map((m) => m.content), ["بدي خطوبة", JSON.stringify({ reply: "أهلين", details: {} }), "200 معزوم"]);
 });
 
 test("a saved phone number is still removed before it reaches the model", async () => {
@@ -120,4 +121,36 @@ test("only the latest 50 messages are returned", async () => {
   assert.equal(messages.length, 50);
   assert.equal(messages[0].content, "m10");
   assert.equal(messages.at(-1).content, "m59");
+});
+
+const json = (reply, details) => ok(JSON.stringify({ reply, details }));
+const details = async (token) => (await call("GET", "/chat/history", token)).json.data.details;
+
+test("event details are remembered, corrected, private and cleared with the chat", async () => {
+  const token = await newUser();
+  behaviour = () => json("مبروك! وين؟", { eventType: "engagement", guests: 200 });
+  const first = await say(token, "خطوبة لميتين");
+  assert.equal(first.json.data.reply, "مبروك! وين؟");
+  assert.deepEqual(first.json.data.details, { eventType: "engagement", guests: 200 });
+  behaviour = () => json("تمام", { city: "باربد", guests: 80 });
+  await say(token, "باربد، وخليهم 80");
+  assert.deepEqual(await details(token), { eventType: "engagement", guests: 80, city: "irbid" });
+  assert.match(sent[1][0].content, /"guests":200/);
+  assert.deepEqual(await details(await newUser()), {});
+  await call("DELETE", "/chat/history", token);
+  assert.deepEqual(await details(token), {});
+});
+
+test("a budget said in words can be repeated back as a number", async () => {
+  const token = await newUser();
+  behaviour = () => json("تمام، سقفك 1500 دينار. كم معزوم؟", { budget: 1500 });
+  const res = await say(token, "معي الف ونص");
+  assert.equal(res.json.data.reply, "تمام، سقفك 1500 دينار. كم معزوم؟");
+});
+
+test("raw or broken model output is never shown to the user", async () => {
+  const token = await newUser();
+  behaviour = () => ok('{"reply": "cut');
+  const res = await say(token, "مرحبا");
+  assert.ok(!String(res.json.data.reply).includes("{"));
 });

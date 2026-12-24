@@ -6,6 +6,7 @@ import { listingsApi } from "../services/listingsApi";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import { CosmicStarfield } from "../components/CosmicBackdrop";
+import EventSummary from "../components/EventSummary";
 import LanguageButton from "../components/LanguageButton";
 import ThemeButton from "../components/ThemeButton";
 import {
@@ -53,6 +54,7 @@ export default function Chat() {
   const [messages, setMessages] = useState(() => [
     { id: 1, sender: "ai", kind: "greeting", time: nowTime() },
   ]);
+  const [details, setDetails] = useState({}); // the event as the server remembers it
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [historyReady, setHistoryReady] = useState(false);
@@ -86,8 +88,9 @@ export default function Chat() {
     let active = true;
     const chat = chatRef.current;
     getChatHistory()
-      .then(({ messages: saved }) => {
+      .then(({ messages: saved, details: known }) => {
         if (!active || chat !== chatRef.current) return;
+        setDetails(known || {});
         setMessages((prev) => [
           prev[0],
           ...saved.map((m) => ({
@@ -159,6 +162,7 @@ export default function Chat() {
 
     try {
       const result = await sendChat(userMsg.image ? `${finalText}${IMAGE_NOTE}` : finalText, language);
+      if (chat === chatRef.current && result.details) setDetails(result.details);
       addAnswer(
         result.mode === "live"
           ? { text: result.reply }
@@ -189,6 +193,7 @@ export default function Chat() {
     sendingRef.current = false;
     setIsLoading(false);
     setMessages([{ id: nextId.current++, sender: "ai", kind: "greeting", time: nowTime() }]);
+    setDetails({});
     setAttachedImg(null);
   };
 
@@ -281,6 +286,8 @@ export default function Chat() {
             <LanguageButton />
           </div>
         </header>
+
+        <EventSummary details={details} />
 
         {/* Messages Feed */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-[#f8f9fc] dark:bg-[#0d0622]">

@@ -72,7 +72,7 @@ test("chat needs a signed-in user", async () => {
 test("a signed-in user gets a reply, and the phone number never leaves the server", async () => {
   const res = await call(ask("رقمي 0791234567 وبدي قاعة"), await newUser());
   assert.equal(res.status, 200);
-  assert.deepEqual(res.json.data, { reply: "أهلين", mode: "live" });
+  assert.deepEqual(res.json.data, { reply: "أهلين", mode: "live", details: {} });
   assert.equal(providerCalls.length, 1);
   assert.ok(!JSON.stringify(providerCalls[0].body).includes("0791234567"));
   assert.equal(providerCalls[0].body.messages[0].role, "system");
@@ -112,7 +112,7 @@ test("when every provider fails the answer is an honest 'unavailable', not an er
   providerBehaviour = () => new Response("", { status: 500 });
   const res = await call(ask(), await newUser());
   assert.equal(res.status, 200);
-  assert.deepEqual(res.json.data, { reply: null, mode: "unavailable" });
+  assert.deepEqual(res.json.data, { reply: null, mode: "unavailable", details: {} });
 });
 
 test("each user has their own limit of 10 messages a minute", async () => {

@@ -4,6 +4,7 @@ const { buildTargets } = require("./ai/providers");
 const { createRouter } = require("./ai/router");
 const { trimHistory, systemPrompt, MAX_MESSAGES } = require("./ai/prompt");
 const { inventsPrice } = require("./ai/priceGuard");
+const { applyUpdates, parseModelOutput } = require("./ai/details");
 
 const HISTORY_LIMIT = 50;
 
@@ -31,41 +32,73 @@ async function recentMessages(userId, limit) {
     role: row.role.toLowerCase(),
     content: row.content,
     createdAt: row.createdAt,
+    updates: row.updates || undefined,
   }));
 }
 
+async function savedDetails(userId) {
+  const row = await prisma.chatEventMemory.findUnique({ where: { userId } });
+  return row?.details || {};
+}
+
 async function history(userId) {
-  return { messages: await recentMessages(userId, HISTORY_LIMIT) };
+  const [messages, details] = await Promise.all([recentMessages(userId, HISTORY_LIMIT), savedDetails(userId)]);
+  return { messages: messages.map(({ updates, ...message }) => message), details };
 }
 
 async function clear(userId) {
-  await prisma.chatMessage.deleteMany({ where: { userId } });
+  await prisma.$transaction([
+    prisma.chatMessage.deleteMany({ where: { userId } }),
+    prisma.chatEventMemory.deleteMany({ where: { userId } }),
+  ]);
 }
 
-async function answer(messages, language) {
+// -> { reply, details } or null when no model could answer
+async function answer(messages, language, known) {
+  const now = new Date();
+  let accepted;
   const result = await router.complete(
-    [{ role: "system", content: systemPrompt({ language }) }, ...trimHistory(messages)],
-    { accept: (text) => !inventsPrice(text, messages) }
+    [{ role: "system", content: systemPrompt({ language, now, details: known }) }, ...trimHistory(messages)],
+    {
+      accept: (text) => {
+        const output = parseModelOutput(text);
+        if (!output) return false;
+        const details = applyUpdates(known, output.updates, now);
+        // The user's budget may have been said in words ("ألف ونص"), so it counts as theirs
+        const theirs = details.budget ? [...messages, { role: "user", content: String(details.budget) }] : messages;
+        if (inventsPrice(output.reply, theirs)) return false;
+        accepted = { reply: output.reply, details, updates: output.updates };
+        return true;
+      },
+    }
   );
   if (!result) return null;
-  if (result.reply) return result.reply;
+  if (accepted) return accepted;
   const wroteArabic = /[\u0600-\u06FF]/.test(messages.at(-1).content);
-  return NO_PRICES[wroteArabic ? "ar" : language];
+  return { reply: NO_PRICES[wroteArabic ? "ar" : language], details: known };
 }
 
 async function reply(userId, { message, language }) {
-  const earlier = await recentMessages(userId, MAX_MESSAGES - 1);
-  const text = await answer([...earlier, { role: "user", content: message }], language);
+  const [earlier, known] = await Promise.all([recentMessages(userId, MAX_MESSAGES - 1), savedDetails(userId)]);
+  const result = await answer([...earlier, { role: "user", content: message }], language, known);
   // Saved only with its answer: a failed message can be sent again without repeating it
-  if (text === null) return { reply: null, mode: "unavailable" };
+  if (!result) return { reply: null, mode: "unavailable", details: known };
+  const { reply: text, details, updates } = result;
   const now = Date.now();
-  await prisma.chatMessage.createMany({
-    data: [
-      { userId, role: "USER", content: message, createdAt: new Date(now) },
-      { userId, role: "ASSISTANT", content: text, createdAt: new Date(now + 1) },
-    ],
-  });
-  return { reply: text, mode: "live" };
+  await prisma.$transaction([
+    prisma.chatMessage.createMany({
+      data: [
+        { userId, role: "USER", content: message, createdAt: new Date(now) },
+        { userId, role: "ASSISTANT", content: text, updates, createdAt: new Date(now + 1) },
+      ],
+    }),
+    prisma.chatEventMemory.upsert({
+      where: { userId },
+      create: { userId, details },
+      update: { details },
+    }),
+  ]);
+  return { reply: text, mode: "live", details };
 }
 
 module.exports = { history, clear, reply };
