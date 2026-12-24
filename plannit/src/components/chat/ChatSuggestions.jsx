@@ -24,7 +24,7 @@ export default function ChatSuggestions({ groups, details, onBooked }) {
     <div className="mt-2 ms-10 w-[calc(100%-2.5rem)] max-w-md space-y-3">
       {groups.map((group) => (
         <section key={group.category} className="space-y-2">
-          <p dir="auto" className="text-xs font-bold text-gray-600 dark:text-purple-200">{group.note}</p>
+          <p dir="auto" className="whitespace-pre-line text-xs font-bold text-gray-600 dark:text-purple-200">{group.note}</p>
           {group.listings.map((listing) => {
             const title = listingTitle(listing, language);
             return (

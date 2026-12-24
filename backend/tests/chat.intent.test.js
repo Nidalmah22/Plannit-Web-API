@@ -33,3 +33,18 @@ test("asking to see, book or compare brings the cards back", () => {
   }
   for (const message of ["شو صار بحجزي؟", "يسلمو", "مرحبا"]) assert.equal(readRequest(message).show, false, message);
 });
+
+test("a dropping word only drops the service next to it", () => {
+  const cases = {
+    "عنا خطوبة الخميس وبدنا قاعة باربد": ["venues"],
+    "عندنا عرس وبدنا تصوير": ["photography"],
+    "بدي قاعة بدون اكل": ["venues"],
+    "بدنا قاعه وضيافه، التصوير عنا": ["venues", "catering"],
+    "بطلت بدي تصوير، بس خلي الضيافة": ["catering"],
+    "ما بدنا ورد، بدنا كيك": ["cakes-sweets"],
+    "no flowers, just a hall": ["venues"],
+    "بدنا قاعة عنا عرس الشهر الجاي": ["venues"],
+    "بدنا قاعة، عنا مصور": ["venues"],
+  };
+  for (const [message, services] of Object.entries(cases)) assert.deepEqual(readRequest(message).services, services, message);
+});

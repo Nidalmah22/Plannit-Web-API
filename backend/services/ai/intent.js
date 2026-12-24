@@ -26,15 +26,24 @@ const SERVICE_WORDS = {
 };
 const PATTERNS = Object.entries(SERVICE_WORDS).map(([slug, [arabic, english]]) => [slug, new RegExp(`${arabic}|${english}`)]);
 
-// Dropped or already arranged: the model decides what those mean
-const DROPPING = new RegExp(`${ar("بطلت|بطلنا|شيل|شيلو|بدون|بلاش|الغي|الغينا|لغينا|عنا|عندنا")}|مش (?:بدي|بدنا|لازم)|ما (?:بدي|بدنا)|${en("no|without|cancel|remove")}`);
+// Dropped or already arranged, said right before the service ("بدون ورد") or right after it
+// ("التصوير عنا"): the model decides what those mean. The same words elsewhere drop nothing.
+const DROP_BEFORE = new RegExp(
+  `(?:${ar("بطلت|بطلنا|شيل|شيلو|بدون|بلاش|الغي|الغينا|لغينا|عنا|عندنا")}|(?:مش|ما) (?:بدي|بدنا|لازم)|${en("no|without|cancel|remove")})(?: (?:بدي|بدنا|the|a))?\\s*$`
+);
+const DROP_AFTER = /^\s*(?:(?:عنا|عندنا)(?=\s*(?:$|[،,.!؟?]| و| بس))|مش (?:لازم|لازمه|بدنا|بدي)(?![\u0621-\u064A]))/;
+
+const wanted = (text, pattern) =>
+  [...text.matchAll(new RegExp(pattern, "g"))].some(
+    (match) => !DROP_BEFORE.test(text.slice(0, match.index)) && !DROP_AFTER.test(text.slice(match.index + match[0].length))
+  );
 const SHOW = new RegExp(`${ar("فرجيني|فرجينا|ورجيني|اعرض|اعرضلي|احجز|احجزلي|احجزلنا|ازرار|زر|ارخص|غيرها|غيرهم|خيارات|المجموع")}|${en("show|book|cheaper|cheapest|options|total")}`);
 
 /** @returns {{services: string[], show: boolean}} */
 function readRequest(message) {
   const text = fold(message);
   return {
-    services: DROPPING.test(text) ? [] : PATTERNS.filter(([, pattern]) => pattern.test(text)).map(([slug]) => slug),
+    services: PATTERNS.filter(([, pattern]) => wanted(text, pattern)).map(([slug]) => slug),
     show: SHOW.test(text),
   };
 }

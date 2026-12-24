@@ -117,7 +117,7 @@ async function suggestionsFor(updates, request, details, language) {
     })
   );
   const total = totalNote(cheapest.filter((c) => c !== null), details.budget, language);
-  if (total) groups.at(-1).note += ` ${total}`;
+  if (total) groups.at(-1).note += `\n${total}`;
   return groups;
 }
 
