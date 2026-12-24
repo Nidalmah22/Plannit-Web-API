@@ -54,7 +54,7 @@ plannit/
 │   │   ├── Saved.jsx            # Synced saved services, filters & action menu
 │   │   ├── Dashboard.jsx        # Customer Account, Bookings & Profile Settings
 │   │   ├── ProviderDashboard.jsx# Provider Studio: Listings & Client Requests
-│   │   └── Chat.jsx             # AI Planner Chat with Live API + Demo fallback
+│   │   └── Chat.jsx             # AI Planner Chat
 │   ├── services/
 │   │   └── api.js               # Centralized backend API layer
 │   ├── utils/
@@ -84,7 +84,7 @@ plannit/
 ### Run Locally
 ```bash
 npm install
-cp .env.example .env      # Optional (defaults to http://localhost:8000)
+cp .env.example .env      # Optional (backend defaults to http://localhost:5000)
 npm run dev
 ```
 Open `http://localhost:5173`.
@@ -98,22 +98,12 @@ npm run preview
 
 ---
 
-## Running the Optional AI Chat Backend (FastAPI)
+## AI Chat
 
-The frontend Chat works immediately in **Demo Mode** when the backend is offline, and automatically switches to **Live API** when the FastAPI server is running:
+The chat is served by the Express backend (`../backend`, `POST /api/chat`). Put at least one key in
+`backend/.env`: `GROQ_API_KEY`, `GEMINI_API_KEY`, or `CLOUDFLARE_ACCOUNT_ID` with
+`CLOUDFLARE_API_TOKEN`. With several, the chat moves to the next provider when one is out.
 
-```bash
-cd server
-python -m venv .venv
-# Windows:
-.venv\Scripts\activate
-# macOS / Linux:
-# source .venv/bin/activate
+The old FastAPI proxy in `server/` is no longer used by the app.
 
-pip install -r requirements.txt
-copy .env.example .env
-# Edit server/.env and add your real GROQ_API_KEY
-uvicorn main:app --reload --port 8000
-```
-
-> **Security**: Never commit `.env` or `server/.env`. Both are already ignored in `.gitignore`. See `API_CONTRACT.md` for full backend integration specs.
+> **Security**: never commit `.env`. See `API_CONTRACT.md` for the request format.

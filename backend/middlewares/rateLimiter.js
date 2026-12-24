@@ -7,8 +7,10 @@ function createLimiter({
   limit,
   message,
   skipSuccessfulRequests = false,
+  keyGenerator,
 }) {
   return rateLimit({
+    ...(keyGenerator ? { keyGenerator } : {}),
     windowMs,
     limit,
     skipSuccessfulRequests,
@@ -33,10 +35,11 @@ const authLimiter = createLimiter({
   message: "Too many attempts, please try again in 15 minutes",
 });
 
-// AI requests
+// AI requests, counted per signed-in user (mount after requireAuth)
 const aiLimiter = createLimiter({
   windowMs: 60 * 1000,
   limit: 10,
+  keyGenerator: (req) => req.user.id,
   message: "Too many AI requests, please wait a moment",
 });
 

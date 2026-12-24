@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAppData } from "../context/AppDataContext";
+import { listingPrice, listingTitle } from "../i18n/providerMessages";
+import { listingsApi } from "../services/listingsApi";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import { CosmicStarfield } from "../components/CosmicBackdrop";
@@ -17,7 +19,7 @@ import {
   XIcon,
 } from "../components/Icons";
 import { sendChat } from "../services/api";
-import { handleImgError } from "../utils/images";
+import { FALLBACK_IMG, handleImgError } from "../utils/images";
 import logo2 from "../assets/logo2.png";
 
 const nowTime = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -41,7 +43,7 @@ const promptTemplates = {
 export default function Chat() {
   const { t, language } = useLanguage();
   const { user } = useAuth();
-  const { services, pushToast } = useAppData();
+  const { pushToast } = useAppData();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -50,20 +52,24 @@ export default function Chat() {
   ]);
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [apiMode, setApiMode] = useState(null); // null | "live" | "demo"
   const [attachedImg, setAttachedImg] = useState(null);
   const [isListening, setIsListening] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [servicesDrawerOpen, setServicesDrawerOpen] = useState(false);
+  const [listings, setListings] = useState(null); // null = loading
 
   const nextId = useRef(2);
   const endRef = useRef(null);
   const fileInputRef = useRef(null);
   const consumedPromptRef = useRef(false);
+  const sendingRef = useRef(false);
+  const chatRef = useRef(0); // changes on "new chat", so a late reply is not added to it
 
   const getText = (msg) => {
     if (msg.kind === "greeting") return t.aiGreeting;
     if (msg.kind === "error") return t.aiError;
+    if (msg.kind === "busy") return t.aiBusy;
+    if (msg.kind === "unavailable") return t.aiUnavailable;
     return msg.text;
   };
 
@@ -82,10 +88,25 @@ export default function Chat() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state]);
 
+  useEffect(() => {
+    if (!servicesDrawerOpen) return undefined;
+    let active = true;
+    setListings(null);
+    listingsApi
+      .search({ limit: 20 })
+      .then((data) => active && setListings(data.listings))
+      .catch(() => active && setListings([]));
+    return () => {
+      active = false;
+    };
+  }, [servicesDrawerOpen]);
+
   const handleSend = async (preset) => {
     const raw = typeof preset === "string" ? preset : inputValue;
     const text = raw.trim();
-    if ((!text && !attachedImg) || isLoading) return;
+    if ((!text && !attachedImg) || sendingRef.current) return;
+    sendingRef.current = true;
+    const chat = chatRef.current;
 
     const finalText = text || (language === "ar" ? "ما رأيك بهذه الصورة للمناسبة؟" : "What do you think of this inspiration image for my event?");
     const userMsg = {
@@ -103,34 +124,43 @@ export default function Chat() {
     setTemplatesOpen(false);
     setIsLoading(true);
 
+    const addAnswer = (fields) => {
+      if (chat !== chatRef.current) return;
+      setMessages((prev) => [...prev, { id: nextId.current++, sender: "ai", time: nowTime(), ...fields }]);
+    };
+
     try {
       const apiMessages = history
-        .filter((m) => m.kind !== "error")
+        // Error and "unavailable" notices are not part of the conversation
+        .filter((m) => !["error", "busy", "unavailable"].includes(m.kind))
         .map((m) => ({
           role: m.sender === "ai" ? "assistant" : "user",
-          content: getText(m),
+          // The assistant cannot see images, so it is told one was attached
+          content: m.image ? `${getText(m)}\n[attached image]` : getText(m),
         }));
 
       const result = await sendChat(apiMessages, language);
-      setApiMode(result.mode);
-      setMessages((prev) => [
-        ...prev,
-        { id: nextId.current++, sender: "ai", text: result.reply, time: nowTime() },
-      ]);
+      addAnswer(
+        result.mode === "live"
+          ? { text: result.reply }
+          : { kind: "unavailable", retryPrompt: finalText }
+      );
     } catch (err) {
       console.error(err);
-      setMessages((prev) => [
-        ...prev,
-        { id: nextId.current++, sender: "ai", kind: "error", retryPrompt: finalText, time: nowTime() },
-      ]);
+      addAnswer({ kind: err?.status === 429 ? "busy" : "error", retryPrompt: finalText });
     } finally {
-      setIsLoading(false);
+      if (chat === chatRef.current) {
+        sendingRef.current = false;
+        setIsLoading(false);
+      }
     }
   };
 
   const handleResetChat = () => {
+    chatRef.current += 1;
+    sendingRef.current = false;
+    setIsLoading(false);
     setMessages([{ id: nextId.current++, sender: "ai", kind: "greeting", time: nowTime() }]);
-    setApiMode(null);
     setAttachedImg(null);
   };
 
@@ -216,17 +246,6 @@ export default function Chat() {
               alt="PLANNIT AI"
               className="relative h-9 object-contain dark:brightness-[1.65] dark:saturate-[1.15] dark:drop-shadow-[0_0_14px_rgba(217,70,239,0.55)]"
             />
-            {apiMode && (
-              <span
-                className={`text-[10px] font-bold mt-1 px-2 py-0.5 rounded-full ${
-                  apiMode === "live"
-                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
-                    : "bg-purple-100 text-[#8c3ddd] dark:bg-purple-500/20 dark:text-fuchsia-200"
-                }`}
-              >
-                {apiMode === "live" ? t.aiLiveBadge : t.aiDemoBadge}
-              </span>
-            )}
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -234,13 +253,6 @@ export default function Chat() {
             <LanguageButton />
           </div>
         </header>
-
-        {/* Subtle Demo Mode Notice if local FastAPI server is offline */}
-        {apiMode === "demo" && (
-          <div className="px-4 py-2 bg-purple-50 dark:bg-[#1d1042] border-b border-purple-100 dark:border-purple-500/25 text-center text-xs font-bold text-[#7428c7] dark:text-fuchsia-200">
-            ✦ {t.aiDemoHint}
-          </div>
-        )}
 
         {/* Messages Feed */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-[#f8f9fc] dark:bg-[#0d0622]">
@@ -276,7 +288,16 @@ export default function Chat() {
                     />
                   )}
                   <p>{getText(msg)}</p>
-                  {msg.kind === "error" && msg.retryPrompt && (
+                  {msg.kind === "unavailable" && (
+                    <button
+                      type="button"
+                      onClick={() => navigate("/explore")}
+                      className="mt-2 me-2 inline-flex items-center px-3 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-xs font-bold"
+                    >
+                      {t.aiBrowse}
+                    </button>
+                  )}
+                  {msg.retryPrompt && (
                     <button
                       type="button"
                       onClick={() => handleSend(msg.retryPrompt)}
@@ -504,38 +525,41 @@ export default function Chat() {
               </button>
             </div>
             <div className="overflow-y-auto divide-y divide-gray-100 dark:divide-purple-500/15 mt-2">
-              {services
-                .filter((s) => s.available)
-                .map((srv) => (
+              {(!listings || listings.length === 0) && (
+                <p className="py-6 text-center text-sm text-gray-500 dark:text-purple-200/75">
+                  {listings ? t.aiNoListings : t.aiLoadingListings}
+                </p>
+              )}
+              {(listings || []).map((listing) => {
+                const title = listingTitle(listing, language);
+                const price = listingPrice(listing, language);
+                return (
                   <button
-                    key={srv.id}
+                    key={listing.id}
                     type="button"
                     onClick={() => {
                       setServicesDrawerOpen(false);
                       handleSend(
                         language === "ar"
-                          ? `هل تنصحني بـ "${srv.title.ar}" (${srv.priceRange.ar}) لمناسبتي؟`
-                          : `Would you recommend "${srv.title.en}" (${srv.priceRange.en}) for my event?`
+                          ? `هل تنصحني بـ "${title}" (${price}) لمناسبتي؟`
+                          : `Would you recommend "${title}" (${price}) for my event?`
                       );
                     }}
                     className="w-full text-start py-3 flex items-center gap-3 hover:bg-purple-50/60 dark:hover:bg-purple-500/15 rounded-xl px-2 transition"
                   >
                     <img
-                      src={srv.img}
-                      alt={srv.title[language]}
+                      src={listing.coverImage || FALLBACK_IMG}
+                      alt={title}
                       onError={handleImgError}
                       className="w-12 h-12 rounded-xl object-cover shrink-0"
                     />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-bold text-gray-900 dark:text-white truncate">
-                        {srv.title[language]}
-                      </p>
-                      <p className="text-xs text-[#8c3ddd] dark:text-fuchsia-300 font-semibold">
-                        {srv.priceRange[language]}
-                      </p>
+                      <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{title}</p>
+                      <p className="text-xs text-[#8c3ddd] dark:text-fuchsia-300 font-semibold">{price}</p>
                     </div>
                   </button>
-                ))}
+                );
+              })}
             </div>
           </div>
         </div>

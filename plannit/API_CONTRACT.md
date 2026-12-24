@@ -1,44 +1,37 @@
 # PLANNIT — Backend API Integration Contract
 
-All frontend network calls are centralized in `src/services/api.js`.
+All frontend network calls are in `src/services/` and go to the Express backend (`../backend`).
 Base URL is configured via `.env`:
 
 ```env
-VITE_API_URL=http://localhost:8000
+VITE_BACKEND_URL=http://localhost:5000
 ```
 
 ---
 
-## 1. Live Endpoints (Already Implemented in `server/main.py`)
-
-### `GET /api/health`
-Health check endpoint.
-
-**Response `200 OK`:**
-```json
-{ "status": "ok" }
-```
+## 1. AI chat
 
 ### `POST /api/chat`
-Sends conversation history to the AI Event Planner (currently Groq proxy; drop-in replaceable with the team's custom AI model without changing the frontend).
+Requires `Authorization: Bearer <token>`. Limit: 10 messages per minute for each user.
 
-**Request Body:**
+**Request body:**
 ```json
 {
-  "messages": [
-    { "role": "assistant", "content": "Hi! I am Mohammad..." },
-    { "role": "user", "content": "Help me plan a 200-guest wedding" }
-  ],
-  "language": "en"
+  "messages": [{ "role": "user", "content": "بدي أعمل خطوبة بإربد" }],
+  "language": "ar"
 }
 ```
-- `messages`: array of 1–50 items (`role`: `"user" | "assistant"`, `content`: 1–4000 chars).
-- `language`: `"en" | "ar"`.
+- `messages`: 1 to 30 items (`role`: `"user" | "assistant"`, `content`: 1 to 4000 characters). The last one is from the user.
+- `language`: `"ar" | "en"`.
 
 **Response `200 OK`:**
 ```json
-{ "reply": "I'd love to help you plan your 200-guest wedding..." }
+{ "success": true, "data": { "reply": "…", "mode": "live" } }
 ```
+When no AI provider can answer: `{ "reply": null, "mode": "unavailable" }`.
+
+Providers and keys are set in `backend/.env` (see `backend/.env.example`). Phone numbers and
+emails are removed before text is sent to a provider.
 
 ---
 

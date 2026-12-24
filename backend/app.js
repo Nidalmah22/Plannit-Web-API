@@ -40,6 +40,8 @@ app.use(
 // provider API alone gets a larger limit. It must come first: the parser below skips
 // bodies that are already parsed. Every other route keeps the 10kb limit.
 app.use("/api/provider", express.json({ limit: "64kb" }));
+// The chat sends recent conversation history, which in Arabic passes 10kb quickly
+app.use("/api/chat", express.json({ limit: "64kb" }));
 app.use(express.json({ limit: "10kb" }));
 
 // Development logging

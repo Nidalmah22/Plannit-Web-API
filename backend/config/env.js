@@ -70,8 +70,14 @@ const envSchema = z.object({
       return [...new Set(origins)];
     }),
 
-  // Optional until the AI phase
+  // AI chat providers: each one is used only when its key is set (order: Groq, Gemini, Cloudflare)
   GROQ_API_KEY: z.string().optional(),
+  GROQ_MODELS: z.string().optional(),
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODELS: z.string().optional(),
+  CLOUDFLARE_ACCOUNT_ID: z.string().optional(),
+  CLOUDFLARE_API_TOKEN: z.string().optional(),
+  CLOUDFLARE_MODELS: z.string().optional(),
 });
 
 // Read only the variables we know about, trim them,
@@ -109,7 +115,15 @@ const config = Object.freeze({
     expiresIn: env.JWT_EXPIRES_IN,
   }),
   clientUrls: Object.freeze(env.CLIENT_URL),
-  groqApiKey: env.GROQ_API_KEY || null,
+  ai: Object.freeze({
+    groqApiKey: env.GROQ_API_KEY,
+    groqModels: env.GROQ_MODELS,
+    geminiApiKey: env.GEMINI_API_KEY,
+    geminiModels: env.GEMINI_MODELS,
+    cloudflareAccountId: env.CLOUDFLARE_ACCOUNT_ID,
+    cloudflareApiToken: env.CLOUDFLARE_API_TOKEN,
+    cloudflareModels: env.CLOUDFLARE_MODELS,
+  }),
 });
 
 module.exports = config;
