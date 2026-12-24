@@ -63,7 +63,7 @@ async function answer(messages, language, known) {
       accept: (text) => {
         const output = parseModelOutput(text);
         if (!output) return false;
-        const details = applyUpdates(known, output.updates, now);
+        const details = applyUpdates(known, output.updates, now, messages.at(-1).content);
         // The user's budget may have been said in words ("ألف ونص"), so it counts as theirs
         const theirs = details.budget ? [...messages, { role: "user", content: String(details.budget) }] : messages;
         if (inventsPrice(output.reply, theirs)) return false;

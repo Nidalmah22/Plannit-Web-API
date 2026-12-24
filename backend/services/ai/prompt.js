@@ -73,7 +73,7 @@ The next days are: ${upcomingDays(now)}.
 
 Output: one JSON object and nothing else: {"reply": "your message to the user", "details": {...}}
 "details" holds only what the latest message added, changed or cancelled ({} if nothing). Every change your reply confirms must be in it:
-- "eventType": short English word such as wedding, engagement, henna, graduation, birthday
+- "eventType": wedding, engagement, talbeh (طلبة), jaha (جاهة: the families' formal visit to ask for the bride), katb_kitab (كتب كتاب: signing the marriage contract), henna (حنّا), sahra (سهرة: the evening party before the wedding), ghada (غدا: the wedding lunch), graduation, birthday, or a short English word. Each is its own event: never call one of them a wedding. زفة is a procession: add the "music" service instead. In Jordanian speech "غدا" is lunch, never "tomorrow" (that is "بكرا")
 - "city": as the user wrote it
 - "guests": whole number (for a range, the higher end)
 - "budget": whole number of JOD ("ألف ونص" is 1500). Only what the user can spend: a listing price they quote is not their budget

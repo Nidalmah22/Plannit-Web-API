@@ -3,7 +3,9 @@ import { useLanguage } from "../context/LanguageContext";
 const NAMES = {
   eventType: {
     wedding: ["Wedding", "عرس"], engagement: ["Engagement", "خطوبة"], henna: ["Henna", "حنّا"],
-    graduation: ["Graduation", "تخرّج"], birthday: ["Birthday", "عيد ميلاد"],
+    graduation: ["Graduation", "تخرّج"], birthday: ["Birthday", "عيد ميلاد"], talbeh: ["Talbeh", "طلبة"],
+    jaha: ["Jaha", "جاهة"], katb_kitab: ["Katb Kitab", "كتب كتاب"], sahra: ["Sahra", "سهرة"],
+    ghada: ["Wedding lunch", "غدا العرس"],
   },
   city: {
     amman: ["Amman", "عمّان"], irbid: ["Irbid", "إربد"], zarqa: ["Zarqa", "الزرقاء"], balqa: ["Balqa", "البلقاء"],

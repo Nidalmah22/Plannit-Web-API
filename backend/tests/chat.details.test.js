@@ -80,3 +80,34 @@ test("the remembered details are described to the model", () => {
   assert.match(text, /2026-12-31/);
   assert.equal(describeDetails({}), "nothing yet");
 });
+
+test("Jordanian wedding occasions stay distinct, however they are written", () => {
+  const read = (eventType) => applyUpdates({}, { eventType }).eventType;
+  const cases = {
+    talbeh: ["talbeh", "طلبة", "الطلبه"],
+    jaha: ["jaha", "جاهة", "الجاهه"],
+    katb_kitab: ["katb_kitab", "katb kitab", "كتب كتاب", "كتب الكتاب"],
+    henna: ["henna", "حنا", "حنّا", "الحنا"],
+    sahra: ["sahra", "سهرة", "السهره"],
+    ghada: ["ghada", "غدا", "غداء", "الغدا"],
+    wedding: ["wedding", "عرس", "العرس", "زفاف", "فرح"],
+    engagement: ["engagement", "خطوبة", "الخطوبه"],
+  };
+  for (const [key, names] of Object.entries(cases)) {
+    for (const name of names) assert.equal(read(name), key, name);
+  }
+  assert.equal(read("conference"), "conference");
+});
+
+// Seen live: a model read "غدا العرس" (the wedding lunch) as "the wedding, tomorrow"
+test("lunch is never taken for tomorrow", () => {
+  const now = new Date("2026-12-24T10:00:00Z");
+  const date = (message) => applyUpdates({}, { date: { inDays: 1 } }, now, message).date;
+  assert.equal(date("بدنا نرتب غدا العرس بالزرقا"), undefined);
+  assert.equal(date("الغدا على ٤٠٠ زلمه"), undefined);
+  assert.equal(date("غدا العرس بكرا"), "2026-12-25");
+  assert.equal(date("الحفلة غداً"), "2026-12-25");
+  assert.equal(date("بدي اياها بكره"), "2026-12-25");
+  // A date already known is not lost
+  assert.equal(applyUpdates({ date: "2027-02-15" }, { date: { inDays: 1 } }, now, "بدنا غدا").date, "2027-02-15");
+});

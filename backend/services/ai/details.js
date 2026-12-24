@@ -14,6 +14,19 @@ const CITIES = {
   ajloun: ["عجلون", "ajloun", "ajlun"],
   mafraq: ["المفرق", "mafraq"],
 };
+// The occasions of a Jordanian wedding are separate events with their own dates and guests
+const EVENT_TYPES = {
+  wedding: ["عرس", "زفاف", "فرح"],
+  engagement: ["خطوبه"],
+  talbeh: ["طلبه", "talba"],
+  jaha: ["جاهه"],
+  katb_kitab: ["كتب كتاب", "كتب الكتاب", "katb kitab", "katb al kitab"],
+  henna: ["حنا", "حناء", "hinna"],
+  sahra: ["سهره"],
+  ghada: ["غدا", "غداء"],
+  graduation: ["تخرج"],
+  birthday: ["عيد ميلاد"],
+};
 const SERVICES = ["venue", "photography", "catering", "decoration", "music", "cake", "flowers", "invitations", "dress", "beauty", "transport", "planner"];
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -32,6 +45,17 @@ const fold = (text) =>
 const CITY_BY_NAME = new Map(
   Object.entries(CITIES).flatMap(([key, names]) => [key, ...names].map((name) => [fold(name), key]))
 );
+
+const EVENT_BY_NAME = new Map(
+  Object.entries(EVENT_TYPES).flatMap(([key, names]) => [key, ...names].map((name) => [fold(name), key]))
+);
+
+// An occasion outside the list is kept as written
+function eventKey(value) {
+  if (typeof value !== "string" || !value.trim() || value.trim().length > 40) return null;
+  const text = fold(value);
+  return EVENT_BY_NAME.get(text) || EVENT_BY_NAME.get(text.replace(/^ال/, "")) || value.trim();
+}
 
 function cityKey(name) {
   if (typeof name !== "string") return null;
@@ -78,19 +102,24 @@ function resolveDate(meaning, now = new Date()) {
 
 const wholeNumber = (value, max) => (Number.isInteger(value) && value > 0 && value <= max ? value : null);
 const FIELDS = {
-  eventType: (v) => (typeof v === "string" && v.trim() && v.trim().length <= 40 ? v.trim() : null),
+  eventType: eventKey,
   city: (v) => cityKey(v),
   guests: (v) => wholeNumber(v, 20000),
   budget: (v) => wholeNumber(v, 10000000),
   date: (v, now) => resolveDate(v, now),
 };
 
+// "غدا" is lunch in Jordanian speech; "غداً" with its tanween, "بكرا" and "بكره" are tomorrow
+const saysLunchNotTomorrow = (message) =>
+  /(^|\s)(و|ب|ال|وال|عال)?غدا(ء)?($|[\s.,!?؟،])/.test(message) && !/بكر[اةه]|tomorrow|bokra|bukra/i.test(message);
+
 /** A field left out is unchanged, null cancels it, an unusable value is ignored. */
-function applyUpdates(current, updates, now = new Date()) {
+function applyUpdates(current, updates, now = new Date(), message = "") {
   if (!updates || typeof updates !== "object") return { ...current };
   const next = updates.reset === true ? {} : { ...current };
   for (const [name, read] of Object.entries(FIELDS)) {
     if (!(name in updates)) continue;
+    if (name === "date" && updates.date?.inDays === 1 && saysLunchNotTomorrow(message)) continue;
     if (updates[name] === null) delete next[name];
     else {
       const value = read(updates[name], now);
