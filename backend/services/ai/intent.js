@@ -8,7 +8,7 @@ const en = (words) => `\\b(?:${words})\\b`;
 
 // Matched after fold(): no hamza forms, ة is ه
 const SERVICE_WORDS = {
-  venues: [ar("قاعه|قاعات|صاله|صالات"), en("halls?|venues?|qa3a|qaa?3at")],
+  venues: [ar("قاعه|قاعات|صاله|صالات"), en("halls?|venues?")],
   videography: [ar("فيديو"), en("videos?|videograph\\w*")],
   photography: [ar("(?:تصوير|مصور|مصورين|مصوره|يصور|يصورنا)(?! (?:ال)?فيديو)"), en("photo\\w*|musawer|taswir|tasweer")],
   catering: [ar("ضيافه|اكل|بوفيه"), en("catering|buffet|food")],
@@ -18,7 +18,7 @@ const SERVICE_WORDS = {
   decor: [ar("ديكور|كوشه|تزيين"), en("decor\\w*")],
   dresses: [ar("فستان|فساتين|بدله عروس|بدله العروس"), en("dress\\w*")],
   menswear: [ar("بدله(?! (?:ال)?عروس)|بدلات"), en("suits?")],
-  "beauty-makeup": [ar("ميكب|ميك اب|مكياج|تجميل"), en("makeup|beauty")],
+  "beauty-makeup": [ar("ميكب|ميك اب|مكياج|تجميل|صالون|كوافير|حلاق|بيزين|تزين"), en("makeup|beauty|salon|coiffeur|hairdresser|barber")],
   invitations: [ar("دعوات|كروت"), en("invitations?")],
   transportation: [ar("سياره|سيارات|باص|باصات|مواصلات"), en("cars?|bus|transport\\w*")],
   studios: [ar("استوديو"), en("studios?")],

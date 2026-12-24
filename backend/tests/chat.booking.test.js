@@ -171,3 +171,20 @@ test("old cards drop a listing that is no longer public", async () => {
   assert.deepEqual(await cards(), []);
   await prisma.listing.update({ where: { id: hallId }, data: { isAvailable: true } });
 });
+
+test("the words of the message win over a service the model made up", async () => {
+  answer = model("شوف تحت خيارات الضيافة.", { addServices: ["catering"] });
+  const res = await say(acc.b, "في عندكم حدا بيزين باربد؟");
+  assert.deepEqual(res.json.data.suggestions.map((g) => g.category), ["beauty-makeup"]);
+  assert.ok(!res.json.data.details.services.includes("catering"));
+});
+
+test("the card lines are in the language of the reply, and nothing empty is pointed at", async () => {
+  answer = model("أكيد. شوف الخيارات اللي تحت.", {});
+  const res = await call("POST", "/chat", acc.b, { message: "بدي سيارة للعروس", language: "en" });
+  const { reply, suggestions } = res.json.data;
+  assert.equal(suggestions[0].category, "transportation");
+  assert.deepEqual(suggestions[0].listings, []);
+  assert.match(suggestions[0].note, /[\u0600-\u06FF]/);
+  assert.equal(reply, "أكيد.");
+});

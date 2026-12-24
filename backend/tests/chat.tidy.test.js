@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { tidyReply } = require("../services/ai/tidy");
+const { tidyReply, dropPointer } = require("../services/ai/tidy");
 const { inventsPrice } = require("../services/ai/priceGuard");
 
 test("the currency is always written as dinar, so the price guard sees it", () => {
@@ -33,4 +33,15 @@ test("one phrase does not mix the masculine and the feminine", () => {
   assert.equal(tidyReply("بتقدري تختار وحدة."), "بتقدر تختار وحدة.");
   // Feminine throughout is right for a woman; verbs that end in ي anyway are left alone
   for (const text of ["تقدري تشوفي.", "تقدر تحكي وتلاقي.", "تقدر تلغي الطلب."]) assert.equal(tidyReply(text), text);
+});
+
+test("an Arabic reply does not carry the English category name in brackets", () => {
+  assert.equal(tidyReply("خيارات الضيافة (Catering) والنقل (transportation)."), "خيارات الضيافة والنقل.");
+  assert.equal(tidyReply("Venues (venues) below."), "Venues (venues) below.");
+});
+
+test("when every card group is empty the reply does not point below", () => {
+  assert.equal(dropPointer("أكيد. شوف الخيارات اللي تحت."), "أكيد.");
+  assert.equal(dropPointer("شوف تحت خيارات الضيافة المتوفرة!"), "تمام.");
+  assert.equal(dropPointer("Sure! See the options below. When is it?"), "Sure! When is it?");
 });

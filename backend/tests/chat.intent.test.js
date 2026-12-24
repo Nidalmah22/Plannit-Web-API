@@ -13,7 +13,6 @@ test("the service is read from the words themselves, however they are written", 
     "بدي دي جي للسهرة": ["djs-music"],
     "بدي بدلة عروس": ["dresses"],
     "بدي بدلة للعريس": ["menswear"],
-    "bde qa3a": ["venues"],
     "I need a photographer": ["photography"],
     "مرحبا كيفك": [],
     "وردة اختي بدها تتخطب": [],
@@ -47,4 +46,10 @@ test("a dropping word only drops the service next to it", () => {
     "بدنا قاعة، عنا مصور": ["venues"],
   };
   for (const [message, services] of Object.entries(cases)) assert.deepEqual(readRequest(message).services, services, message);
+});
+
+test("a hairdresser is found, in Arabic and English", () => {
+  for (const message of ["في عندكم حدا بيزين باربد", "بدي صالون", "I need a hairdresser", "بدنا كوافير"]) {
+    assert.deepEqual(readRequest(message).services, ["beauty-makeup"], message);
+  }
 });

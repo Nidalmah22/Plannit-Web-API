@@ -14,16 +14,19 @@ const CITY_AR = {
 
 /** The real listings under an answer. Booking opens the usual request form, filled in. */
 export default function ChatSuggestions({ groups, details, onBooked }) {
-  const { language } = useLanguage();
+  const { language: appLanguage } = useLanguage();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [booking, setBooking] = useState(null);
-  const ar = language === "ar";
 
   return (
     <div className="mt-2 ms-10 w-[calc(100%-2.5rem)] max-w-md space-y-3">
-      {groups.map((group) => (
-        <section key={group.category} className="space-y-2">
+      {groups.map((group) => {
+        // Cards speak the language of the answer they sit under, not of the app's buttons
+        const ar = /[\u0600-\u06FF]/.test(group.note);
+        const language = ar ? "ar" : "en";
+        return (
+        <section key={group.category} dir={ar ? "rtl" : "ltr"} className="space-y-2">
           <p dir="auto" className="whitespace-pre-line text-xs font-bold text-gray-600 dark:text-purple-200">{group.note}</p>
           {group.listings.map((listing) => {
             const title = listingTitle(listing, language);
@@ -58,21 +61,22 @@ export default function ChatSuggestions({ groups, details, onBooked }) {
             );
           })}
         </section>
-      ))}
+        );
+      })}
 
       <BookingRequestModal
         open={Boolean(booking)}
         listing={booking}
-        listingTitleText={booking ? listingTitle(booking, language) : ""}
-        language={language}
+        listingTitleText={booking ? listingTitle(booking, appLanguage) : ""}
+        language={appLanguage}
         initial={{
           eventDate: details.date || "",
           guestCount: details.guests ? String(details.guests) : "",
-          message: ar ? "مرحبا، حابب أحجز لمناسبتي." : "Hello, I would like to book for my event.",
+          message: appLanguage === "ar" ? "مرحبا، حابب أحجز لمناسبتي." : "Hello, I would like to book for my event.",
         }}
         onClose={() => setBooking(null)}
         onSent={(sent) => {
-          const title = listingTitle(booking, language);
+          const title = listingTitle(booking, appLanguage);
           setBooking(null);
           onBooked(sent, title);
         }}
