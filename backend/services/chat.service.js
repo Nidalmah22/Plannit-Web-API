@@ -8,6 +8,7 @@ const { claimsBooking } = require("./ai/bookingGuard");
 const { applyUpdates, parseModelOutput, cityKey } = require("./ai/details");
 const { rank, wantedServices, noteFor, costOf, totalNote } = require("./ai/recommend");
 const { readRequest } = require("./ai/intent");
+const { tidyReply } = require("./ai/tidy");
 const { searchPublicListings, listActiveCategories, PUBLIC_LISTING_WHERE } = require("./marketplace.service");
 const { ApiError } = require("../utils/ApiError");
 
@@ -164,14 +165,15 @@ async function answer(messages, language, known, bookings) {
         const updates = named.length ? { ...output.updates, addServices: named } : output.updates;
         const details = applyUpdates(known, updates, now, messages.at(-1).content);
         rejected = { details, updates };
+        const reply = tidyReply(output.reply, updates.addServices);
         // The user's budget may have been said in words ("ألف ونص"), so it counts as theirs
         const theirs = details.budget ? [...messages, { role: "user", content: String(details.budget) }] : messages;
-        if (claimsBooking(output.reply)) {
+        if (claimsBooking(reply)) {
           claimed = true;
           return false;
         }
-        if (inventsPrice(output.reply, theirs)) return false;
-        accepted = { reply: output.reply, details, updates };
+        if (inventsPrice(reply, theirs)) return false;
+        accepted = { reply, details, updates };
         return true;
       },
     }

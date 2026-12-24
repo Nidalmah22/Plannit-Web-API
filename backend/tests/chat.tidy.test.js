@@ -1,0 +1,25 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { tidyReply } = require("../services/ai/tidy");
+const { inventsPrice } = require("../services/ai/priceGuard");
+
+test("the currency is always written as dinar, so the price guard sees it", () => {
+  assert.equal(tidyReply("ميزانيتك 1000 نيرة تمام."), "ميزانيتك 1000 دينار تمام.");
+  assert.equal(tidyReply("قديش بالنيرات؟"), "قديش بالدينار؟");
+  assert.equal(tidyReply("Around 500 naira."), "Around 500 dinar.");
+  assert.ok(inventsPrice(tidyReply("القاعة بـ 250 نيرة"), [{ role: "user", content: "بدي قاعة" }]));
+});
+
+test("a pointer to the cards does not describe cards that are not there", () => {
+  const garbled = "تمام، نضيف مصور. شوف تحت عناوين القاعات، وبجانبها حجز المصور.";
+  assert.equal(tidyReply(garbled, ["photography"]), "تمام، نضيف مصور. شوف تحت.");
+  // Halls are on the cards, or nothing new was asked: left as written
+  for (const services of [["venues", "photography"], []]) assert.equal(tidyReply(garbled, services), garbled);
+  const fine = "شوف تحت واكبس «احجز» على اللي بعجبك.";
+  assert.equal(tidyReply(fine, ["photography"]), fine);
+});
+
+test("the Gulf wording one model keeps using is put into Jordanian", () => {
+  assert.equal(tidyReply("هل تبي نضيف ديكور؟ في إشي تبيه؟"), "هل بدك نضيف ديكور؟ في إشي بدك ياه؟");
+  assert.equal(tidyReply("مكتبي وترتيبي"), "مكتبي وترتيبي");
+});
