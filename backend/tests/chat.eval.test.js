@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { parseSentences, scoreOne, blindSheet, summarize } = require("../evals/score");
+const { parseSentences, scoreOne, blindSheet, summarize, knownBefore } = require("../evals/score");
 
 const now = new Date("2026-12-24T10:00:00Z");
 
@@ -16,8 +16,8 @@ test("sentences are read one per line, with or without what is expected", () => 
 });
 
 test("understanding is scored field by field, and an invented field is an error", () => {
-  const expect = { city: "irbid", guests: 200, date: { weekday: "friday" }, services: ["photography", "venue"] };
-  const right = { city: "irbid", guests: 200, date: "2026-12-25", services: ["venue", "photography"] };
+  const expect = { city: "irbid", guests: 200, date: { weekday: "friday" }, services: ["photography", "venues"] };
+  const right = { city: "irbid", guests: 200, date: "2026-12-25", services: ["venues", "photography"] };
   assert.deepEqual(scoreOne(expect, right, now), { ok: true, wrong: [] });
   assert.deepEqual(scoreOne(expect, { ...right, guests: 250, budget: 900 }, now), { ok: false, wrong: ["guests", "budget"] });
   assert.deepEqual(scoreOne(expect, {}, now).wrong, ["city", "guests", "date", "services"]);
@@ -45,4 +45,12 @@ test("the summary counts only what has an expected answer and was answered", () 
     { failed: true },
   ];
   assert.deepEqual(summarize(rows), { sentences: 4, scored: 2, understood: 1, failed: 1, wrongFields: { city: 1 } });
+});
+
+test("a cancellation is judged against what was there to cancel", () => {
+  assert.deepEqual(knownBefore({ removes: ["photography"], expect: { services: ["catering"] } }), { services: ["catering", "photography"] });
+  assert.deepEqual(knownBefore({ removes: ["henna"], expect: { eventType: "wedding" } }), { eventType: "henna" });
+  assert.ok(Object.keys(knownBefore({ removes: "all", expect: {} })).length > 2);
+  assert.deepEqual(knownBefore({ had: { city: "irbid" }, removes: ["venues"] }), { city: "irbid" });
+  assert.deepEqual(knownBefore({ expect: { city: "amman" } }), {});
 });

@@ -31,16 +31,16 @@ const quickIcons = ["📍", "✨", "ℹ️"];
 
 const promptTemplates = {
   en: [
-    "Plan a 200-guest luxury wedding with a starry-night theme",
-    "Create a budget breakdown for a $10,000 corporate launch",
-    "Compare indoor ballrooms vs outdoor rooftop venues",
-    "Suggest a complete event day timeline",
+    "Help me plan my wedding in Amman",
+    "I have 1500 JOD for an engagement, how should I split it?",
+    "How do I send a booking request?",
+    "Suggest a task timeline before the event day",
   ],
   ar: [
-    "خطّط لحفل زفاف فاخر لـ 200 ضيف بطابع ليلة نجومية",
-    "اعمل توزيع ميزانية لحفل شركة بميزانية 10,000$",
-    "قارن بين القاعات الداخلية والتراسات المفتوحة",
-    "اقترح جدولاً زمنياً متكاملاً ليوم المناسبة",
+    "ساعدني أرتب لعرس بعمان",
+    "معي 1500 دينار للخطوبة، كيف أوزعهم؟",
+    "كيف ببعت طلب حجز؟",
+    "اقترح علي مهام لازم أخلصها قبل المناسبة",
   ],
 };
 

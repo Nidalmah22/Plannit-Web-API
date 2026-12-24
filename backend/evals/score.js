@@ -1,5 +1,5 @@
 // Pure helpers of the measurement: reading the sentences, scoring, and the blind sheet.
-const { resolveDate } = require("../services/ai/details");
+const { resolveDate, SERVICES } = require("../services/ai/details");
 
 const FIELDS = ["eventType", "city", "guests", "budget", "date", "services"];
 
@@ -25,6 +25,22 @@ function scoreOne(expect, details, now = new Date()) {
   const same = (a, b) => (Array.isArray(a) && Array.isArray(b) ? [...a].sort().join() === [...b].sort().join() : a === b);
   const wrong = FIELDS.filter((field) => !same(wanted[field], details[field]));
   return { ok: wrong.length === 0, wrong };
+}
+
+/**
+ * What the chat already knows when the sentence is said. `removes` names what a cancellation
+ * drops (services, event types or "all"): without it in memory, ignoring the message would pass.
+ */
+function knownBefore({ had, removes, expect = {} }) {
+  if (had) return had;
+  if (removes === "all") return { eventType: "wedding", city: "amman", guests: 200, services: ["venues"] };
+  if (!removes) return {};
+  const services = removes.filter((name) => SERVICES.includes(name));
+  const event = removes.find((name) => !SERVICES.includes(name));
+  return {
+    ...(event && { eventType: event }),
+    ...(services.length && { services: [...(expect.services || []).filter((s) => !services.includes(s)), ...services] }),
+  };
 }
 
 // Quoted for CSV; a leading = + - @ would otherwise run as a formula in a spreadsheet
@@ -58,4 +74,4 @@ function summarize(rows) {
   };
 }
 
-module.exports = { parseSentences, scoreOne, blindSheet, summarize };
+module.exports = { parseSentences, scoreOne, blindSheet, summarize, knownBefore };

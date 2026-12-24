@@ -15,7 +15,7 @@ const cloudflareUrl = (accountId) =>
 // Reasoning models spend tokens "thinking" before they answer: keep that small or off,
 // otherwise a short reply limit can be used up and the reply comes back empty
 function groqParams(model) {
-  const base = { max_completion_tokens: 900, response_format: { type: "json_object" } };
+  const base = { max_completion_tokens: 900, temperature: 0.6, response_format: { type: "json_object" } };
   if (model.startsWith("openai/gpt-oss")) return { ...base, reasoning_effort: "low", include_reasoning: false };
   if (model.startsWith("qwen/")) return { ...base, reasoning_effort: "none" };
   return base;
@@ -49,7 +49,7 @@ function buildTargets(settings) {
       list(settings.cloudflareModels, DEFAULT_MODELS.cloudflare).map((model) => ({
         provider: "cloudflare", model, url: cloudflareUrl(settings.cloudflareAccountId),
         key: settings.cloudflareApiToken,
-        params: { max_tokens: 900, chat_template_kwargs: { enable_thinking: false } },
+        params: { max_tokens: 900, temperature: 0.6, chat_template_kwargs: { enable_thinking: false } },
       }))
     );
   }
@@ -81,7 +81,7 @@ async function callTarget(target, messages, { fetchImpl = fetch, timeoutMs }) {
     response = await fetchImpl(target.url, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${target.key}` },
-      body: JSON.stringify({ model: target.model, messages, temperature: 0.5, ...target.params }),
+      body: JSON.stringify({ model: target.model, messages, ...target.params }),
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (response.ok) data = await response.json();

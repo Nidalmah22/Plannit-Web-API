@@ -4,3 +4,4 @@
 {"text":"عرسنا بعمان ٣٠٠ معزوم","expect":{"eventType":"wedding","city":"amman","guests":300}}
 {"text":"الجاهه يوم الجمعه الجاي","expect":{"eventType":"jaha","date":{"weekday":"friday"}}}
 {"text":"bde a3mal 7afle takharoj b 3amman","expect":{"eventType":"graduation","city":"amman"}}
+{"text":"بطلت بدي تصوير","had":{"city":"irbid","services":["photography","venues"]},"expect":{"city":"irbid","services":["venues"]}}

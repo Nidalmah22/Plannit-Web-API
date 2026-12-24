@@ -27,7 +27,11 @@ const EVENT_TYPES = {
   graduation: ["تخرج"],
   birthday: ["عيد ميلاد"],
 };
-const SERVICES = ["venue", "photography", "catering", "decoration", "music", "cake", "flowers", "invitations", "dress", "beauty", "transport", "planner"];
+// Exactly the categories of the marketplace (prisma/seed.js): the assistant offers nothing else
+const SERVICES = [
+  "venues", "photography", "videography", "dresses", "menswear", "beauty-makeup", "decor", "catering",
+  "cakes-sweets", "flowers", "djs-music", "studios", "planners", "invitations", "transportation",
+];
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 const DAY_MS = 24 * 60 * 60 * 1000;
 

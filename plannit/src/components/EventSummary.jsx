@@ -13,10 +13,11 @@ const NAMES = {
     aqaba: ["Aqaba", "العقبة"], jerash: ["Jerash", "جرش"], ajloun: ["Ajloun", "عجلون"], mafraq: ["Mafraq", "المفرق"],
   },
   services: {
-    venue: ["Venue", "قاعة"], photography: ["Photography", "تصوير"], catering: ["Catering", "ضيافة"],
-    decoration: ["Decoration", "ديكور"], music: ["Music", "موسيقى"], cake: ["Cake", "كيك"], flowers: ["Flowers", "ورد"],
-    invitations: ["Invitations", "دعوات"], dress: ["Dress", "فستان"], beauty: ["Beauty", "تجميل"],
-    transport: ["Transport", "مواصلات"], planner: ["Planner", "منظّم"],
+    venues: ["Venue", "قاعة"], photography: ["Photography", "تصوير"], videography: ["Videography", "فيديو"],
+    dresses: ["Wedding dress", "فستان"], menswear: ["Men's suit", "بدلة"], "beauty-makeup": ["Beauty", "تجميل"],
+    decor: ["Decoration", "ديكور"], catering: ["Catering", "ضيافة"], "cakes-sweets": ["Cakes & sweets", "كيك وحلويات"],
+    flowers: ["Flowers", "ورد"], "djs-music": ["DJ & music", "دي جي"], studios: ["Studio", "استوديو"],
+    planners: ["Planner", "منظّم حفلات"], invitations: ["Invitations", "دعوات"], transportation: ["Transport", "مواصلات"],
   },
 };
 

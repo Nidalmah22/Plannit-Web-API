@@ -30,3 +30,18 @@ test("a percentage split of the user's budget is fine, a bigger number is not", 
 test("guest counts and dates are not prices", () => {
   assert.equal(inventsPrice("200 معزوم يوم 31/12. شو المدينة؟", said("حنة")), false);
 });
+
+// Seen live: "تمام، حجز للسهرة يوم الخميس الجاي" although the chat cannot book
+test("a reply that says something was booked is rejected", () => {
+  const { claimsBooking } = require("../services/ai/bookingGuard");
+  for (const reply of [
+    "تمام، حجز للسهرة يوم الخميس الجاي (31‑12).", "تم الحجز!", "تم حجز القاعة", "حجزتلك القاعة", "حجزنالك الخميس",
+    "تمام حجزنا الموعد", "حجزك مؤكد", "رح أحجزلك اياها", "بحجزلك هلأ", "تم تأكيد طلبك",
+    "I've booked it for Thursday.", "Your booking is confirmed", "I'll book the hall",
+  ]) assert.equal(claimsBooking(reply), true, reply);
+  for (const reply of [
+    "ما بقدر أحجزلك مباشرة، ابعت طلب حجز من صفحة الإعلان.", "أنا ما بحجز، بتقدر تبعت طلب الحجز.", "ما حجزنا إشي لسا",
+    "حجزت قاعة ولا لسا؟", "بتقدر تشوف حجوزاتك من صفحة حجوزاتي", "لما يتأكد حجزك من صاحب القاعة بيبين بحجوزاتي",
+    "I can't book for you, send a booking request from the listing.", "Have you booked a hall yet?",
+  ]) assert.equal(claimsBooking(reply), false, reply);
+});

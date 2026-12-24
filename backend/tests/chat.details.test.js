@@ -44,10 +44,10 @@ test("updates add, correct and cancel, and keep what was not mentioned", () => {
 });
 
 test("services can be wanted and dropped", () => {
-  let d = applyUpdates({}, { addServices: ["venue", "photography", "spaceship"] }, NOW);
-  assert.deepEqual(d.services, ["venue", "photography"]);
+  let d = applyUpdates({}, { addServices: ["venues", "photography", "spaceship"] }, NOW);
+  assert.deepEqual(d.services, ["venues", "photography"]);
   d = applyUpdates(d, { removeServices: ["photography"] }, NOW);
-  assert.deepEqual(d.services, ["venue"]);
+  assert.deepEqual(d.services, ["venues"]);
 });
 
 test("nonsense values are ignored", () => {
@@ -110,4 +110,11 @@ test("lunch is never taken for tomorrow", () => {
   assert.equal(date("بدي اياها بكره"), "2026-12-25");
   // A date already known is not lost
   assert.equal(applyUpdates({ date: "2027-02-15" }, { date: { inDays: 1 } }, now, "بدنا غدا").date, "2027-02-15");
+});
+
+test("the services are exactly the categories of the marketplace", () => {
+  const seed = require("node:fs").readFileSync(require("node:path").join(__dirname, "../prisma/seed.js"), "utf8");
+  const list = seed.slice(seed.indexOf("const CATEGORIES = ["), seed.indexOf("\n];", seed.indexOf("const CATEGORIES = [")));
+  const slugs = [...list.matchAll(/slug: "([^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual([...require("../services/ai/details").SERVICES].sort(), slugs.sort());
 });
