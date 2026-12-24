@@ -5,20 +5,21 @@ const { createRouter } = require("./ai/router");
 const { trimHistory, systemPrompt, MAX_MESSAGES } = require("./ai/prompt");
 const { inventsPrice } = require("./ai/priceGuard");
 const { claimsBooking } = require("./ai/bookingGuard");
-const { applyUpdates, parseModelOutput } = require("./ai/details");
-const { rank, wantedServices, noteFor } = require("./ai/recommend");
+const { applyUpdates, parseModelOutput, cityKey } = require("./ai/details");
+const { rank, wantedServices, noteFor, costOf, totalNote } = require("./ai/recommend");
+const { readRequest } = require("./ai/intent");
 const { searchPublicListings, listActiveCategories } = require("./marketplace.service");
 
 const HISTORY_LIMIT = 50;
 
+// Used when a model's reply had to be rejected
 const NO_PRICES = {
-  ar: "ما عندي أسعار حقيقية هون. افتح صفحة «استكشف» بتلاقي الأسعار على كل إعلان. قديش ميزانيتك تقريباً؟",
-  en: "I don't have real prices here. The Explore page shows the price on each listing. What is your budget?",
+  ar: "الأسعار الحقيقية بتلاقيها على البطاقات تحت لما تحكيلي شو الخدمة، وعلى صفحة «استكشف».",
+  en: "The real prices are on the cards below once you name a service, and on the Explore page.",
 };
-
 const NO_BOOKING = {
-  ar: "ما بقدر أحجز من هون. افتح الإعلان من صفحة «استكشف» وابعت طلب حجز، وبتتابعه من «حجوزاتي».",
-  en: "I can't book from here. Open the listing from the Explore page and send a booking request; follow it in My bookings.",
+  ar: "ما بحجز لحالي. اكبس «احجز» على البطاقة وأكد الطلب بنفسك، وبتتابعه من «حجوزاتي».",
+  en: "I don't book by myself. Press Book on a card and confirm the request; follow it in My bookings.",
 };
 
 const targets = buildTargets(config.ai);
@@ -73,19 +74,51 @@ async function bookingsOf(userId) {
   return rows.map((row) => ({ status: row.status, date: row.eventDate.toISOString().slice(0, 10) }));
 }
 
+// Halls that already have an accepted booking on that day
+async function takenHalls(date) {
+  if (!date) return new Set();
+  const rows = await prisma.bookingRequest.findMany({
+    where: { status: "ACCEPTED", eventDate: new Date(date), listingId: { not: null } },
+    select: { listingId: true },
+  });
+  return new Set(rows.map((row) => row.listingId));
+}
+
+const ALL_TAKEN = { ar: "كل القاعات المطابقة محجوزة بهداك اليوم. جرّب تاريخ تاني.", en: "Every matching hall is booked that day. Try another date." };
+
 // Real listings for what this message was looking for, one group for each service
-async function suggestionsFor(updates, details, language) {
-  const services = wantedServices(updates || {}, details);
+async function suggestionsFor(updates, request, details, language) {
+  let services = wantedServices(updates, details);
+  if (!services.length && request.show) services = (details.services || []).slice(0, 2);
   if (!services.length) return [];
-  const { categories } = await listActiveCategories();
-  return Promise.all(
+  const [{ categories }, taken] = await Promise.all([listActiveCategories(), takenHalls(details.date)]);
+  const search = async (slug) => {
+    const { listings } = await searchPublicListings({ category: slug, page: 1, limit: 200 });
+    const free = slug === "venues" ? listings.filter((l) => !taken.has(l.id)) : listings;
+    // Booked out where the user wants it: say that, rather than offering another city
+    const inCity = (list) => list.filter((l) => !details.city || cityKey(l.city) === details.city);
+    const allTaken = inCity(listings).length > 0 && !inCity(free).length;
+    return { listings: allTaken ? [] : free, allTaken };
+  };
+  const groups = await Promise.all(
     services.map(async (slug) => {
       const category = categories.find((c) => c.slug === slug) || { slug, nameAr: slug, nameEn: slug };
-      const { listings } = await searchPublicListings({ category: slug, page: 1, limit: 200 });
+      const { listings, allTaken } = await search(slug);
       const found = rank(listings, details);
-      return { category: slug, note: noteFor(found, details, category, language), listings: found.listings };
+      const note = allTaken ? ALL_TAKEN[language] : noteFor(found, details, category, language);
+      return { category: slug, note, listings: found.listings };
     })
   );
+  // The total counts every service of the event, not only the ones shown now
+  const cheapest = await Promise.all(
+    (details.services || []).map(async (slug) => {
+      const costs = (await search(slug)).listings.map((l) => costOf(l, details.guests)).filter((c) => c !== null);
+      return costs.length ? Math.min(...costs) : null;
+    })
+  );
+  const total = totalNote(cheapest.filter((c) => c !== null), details.budget, language);
+  if (total) groups.at(-1).note += ` ${total}`;
+  return groups;
 }
 
 // -> { reply, details } or null when no model could answer
@@ -93,13 +126,19 @@ async function answer(messages, language, known, bookings) {
   const now = new Date();
   let accepted;
   let claimed = false;
+  let rejected;
+  const request = readRequest(messages.at(-1).content);
   const result = await router.complete(
     [{ role: "system", content: systemPrompt({ language, now, details: known, bookings }) }, ...trimHistory(messages)],
     {
       accept: (text) => {
         const output = parseModelOutput(text);
         if (!output) return false;
-        const details = applyUpdates(known, output.updates, now, messages.at(-1).content);
+        // A service named in the message is recorded even when the model missed it
+        const named = [...new Set([...(output.updates.addServices || []), ...request.services])];
+        const updates = named.length ? { ...output.updates, addServices: named } : output.updates;
+        const details = applyUpdates(known, updates, now, messages.at(-1).content);
+        rejected = { details, updates };
         // The user's budget may have been said in words ("ألف ونص"), so it counts as theirs
         const theirs = details.budget ? [...messages, { role: "user", content: String(details.budget) }] : messages;
         if (claimsBooking(output.reply)) {
@@ -107,7 +146,7 @@ async function answer(messages, language, known, bookings) {
           return false;
         }
         if (inventsPrice(output.reply, theirs)) return false;
-        accepted = { reply: output.reply, details, updates: output.updates };
+        accepted = { reply: output.reply, details, updates };
         return true;
       },
     }
@@ -115,7 +154,7 @@ async function answer(messages, language, known, bookings) {
   if (!result) return null;
   if (accepted) return accepted;
   const wroteArabic = /[\u0600-\u06FF]/.test(messages.at(-1).content);
-  return { reply: (claimed ? NO_BOOKING : NO_PRICES)[wroteArabic ? "ar" : language], details: known };
+  return { details: known, ...rejected, reply: (claimed ? NO_BOOKING : NO_PRICES)[wroteArabic ? "ar" : language] };
 }
 
 async function reply(userId, { message, language }) {
@@ -129,7 +168,7 @@ async function reply(userId, { message, language }) {
   if (!result) return { reply: null, mode: "unavailable", details: known, suggestions: [] };
   const { reply: text, details, updates } = result;
   // The answer still goes out if the listings cannot be read
-  const suggestions = await suggestionsFor(updates, details, /[\u0600-\u06FF]/.test(message) ? "ar" : language).catch((error) => {
+  const suggestions = await suggestionsFor(updates || {}, readRequest(message), details, /[\u0600-\u06FF]/.test(message) ? "ar" : language).catch((error) => {
     console.error("[ai] listings lookup failed:", error.message);
     return [];
   });

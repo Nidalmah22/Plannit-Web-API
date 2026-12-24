@@ -68,4 +68,15 @@ function noteFor({ status, listings }, { city, budget, guests }, category, langu
   return ar ? `هاي من «${name}»${place}:` : `${name}${place}:`;
 }
 
-module.exports = { rank, wantedServices, noteFor, costOf };
+/** One line when several services were priced: the budget has to cover all of them. */
+function totalNote(cheapest, budget, language) {
+  if (!budget || cheapest.length < 2) return "";
+  const total = cheapest.reduce((sum, cost) => sum + cost, 0);
+  const over = total - budget;
+  if (language === "ar") {
+    return `أرخص مجموع للخدمات مع بعض: ${total} دينار${over > 0 ? `، أعلى من ميزانيتك بـ ${over}` : ` من ميزانيتك ${budget}`}.`;
+  }
+  return `Cheapest total together: ${total} JOD${over > 0 ? `, ${over} over your budget` : ` of your ${budget}`}.`;
+}
+
+module.exports = { rank, wantedServices, noteFor, costOf, totalNote };

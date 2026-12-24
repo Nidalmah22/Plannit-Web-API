@@ -1,0 +1,35 @@
+// The server does not rely on a model to notice that a service was asked for.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { readRequest } = require("../services/ai/intent");
+
+test("the service is read from the words themselves, however they are written", () => {
+  const cases = {
+    "بدي قاعة خطوبة باربد ل100 واحد": ["venues"],
+    "في قاعه غيرها؟": ["venues"],
+    "عندكم مصورين؟": ["photography"],
+    "بدنا حدا يصور فيديو": ["videography"],
+    "وبالقاعة بدنا ضيافه وكيك": ["venues", "catering", "cakes-sweets"],
+    "بدي دي جي للسهرة": ["djs-music"],
+    "بدي بدلة عروس": ["dresses"],
+    "بدي بدلة للعريس": ["menswear"],
+    "bde qa3a": ["venues"],
+    "I need a photographer": ["photography"],
+    "مرحبا كيفك": [],
+    "وردة اختي بدها تتخطب": [],
+  };
+  for (const [message, services] of Object.entries(cases)) assert.deepEqual(readRequest(message).services, services, message);
+});
+
+test("a service being dropped or already arranged is not added", () => {
+  for (const message of ["بطلت بدي تصوير", "شيل الدي جي", "القاعة مش لازمة", "التصوير عنا", "بدون ورد", "الغي القاعة"]) {
+    assert.deepEqual(readRequest(message).services, [], message);
+  }
+});
+
+test("asking to see, book or compare brings the cards back", () => {
+  for (const message of ["فرجيني مرة تانية", "احجزلي الأرخص", "وين ازرار الحجز؟", "في غيرها؟", "قديش المجموع؟", "show me the options"]) {
+    assert.equal(readRequest(message).show, true, message);
+  }
+  for (const message of ["شو صار بحجزي؟", "يسلمو", "مرحبا"]) assert.equal(readRequest(message).show, false, message);
+});

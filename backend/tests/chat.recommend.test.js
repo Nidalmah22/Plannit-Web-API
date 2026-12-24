@@ -64,3 +64,11 @@ test("the note states the budget and never a number the data does not hold", () 
   assert.match(note, /40/);
   assert.match(noteFor(result, { budget: 300 }, { nameAr: "القاعات", nameEn: "Venues" }, "en"), /Venues/);
 });
+
+test("the budget is for everything together, and the total is said", () => {
+  const { totalNote } = require("../services/ai/recommend");
+  assert.match(totalNote([800, 300], 1000, "ar"), /1100[\s\S]*100/);
+  assert.match(totalNote([500, 300], 1000, "ar"), /800/);
+  assert.equal(totalNote([800], 1000, "ar"), "");
+  assert.equal(totalNote([800, 300], undefined, "ar"), "");
+});

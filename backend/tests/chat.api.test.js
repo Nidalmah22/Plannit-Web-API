@@ -72,7 +72,10 @@ test("chat needs a signed-in user", async () => {
 test("a signed-in user gets a reply, and the phone number never leaves the server", async () => {
   const res = await call(ask("رقمي 0791234567 وبدي قاعة"), await newUser());
   assert.equal(res.status, 200);
-  assert.deepEqual(res.json.data, { reply: "أهلين", mode: "live", details: {}, suggestions: [] });
+  const { suggestions, ...data } = res.json.data;
+  // The message names a hall, so it is recorded even though this model records nothing
+  assert.deepEqual(data, { reply: "أهلين", mode: "live", details: { services: ["venues"] } });
+  assert.deepEqual(suggestions.map((group) => group.category), ["venues"]);
   assert.equal(providerCalls.length, 1);
   assert.ok(!JSON.stringify(providerCalls[0].body).includes("0791234567"));
   assert.equal(providerCalls[0].body.messages[0].role, "system");

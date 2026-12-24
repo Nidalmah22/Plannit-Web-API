@@ -181,4 +181,4 @@ function parseModelOutput(text) {
 
 const describeDetails = (details) => (Object.keys(details).length ? JSON.stringify(details) : "nothing yet");
 
-module.exports = { CITY_AR, cityKey, resolveDate, applyUpdates, parseModelOutput, describeDetails, SERVICES };
+module.exports = { fold, CITY_AR, cityKey, resolveDate, applyUpdates, parseModelOutput, describeDetails, SERVICES };

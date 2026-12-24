@@ -118,3 +118,29 @@ test("one hall is not accepted twice for the same day", async () => {
   const rows = await prisma.bookingRequest.findMany({ where: { listingId: hallId, eventDate: new Date(date) } });
   assert.deepEqual(rows.map((r) => r.status).sort(), ["ACCEPTED", "PENDING"]);
 });
+
+test("cards come even when the model records nothing", async () => {
+  answer = model("شوف تحت.", {});
+  const first = await say(acc.b, "بدي قاعة بالمفرق");
+  assert.equal(first.json.data.suggestions[0].category, "venues");
+  const again = await say(acc.b, "احجزلي الأرخص");
+  assert.equal(again.json.data.suggestions[0].listings[0].id, hallId);
+});
+
+test("a hall already taken on the day is not offered", async () => {
+  const taken = await prisma.bookingRequest.findFirst({ where: { listingId: hallId, status: "ACCEPTED" } });
+  const date = taken.eventDate;
+  answer = model("تمام.", { city: "المفرق", date: { day: date.getUTCDate(), month: date.getUTCMonth() + 1 }, addServices: ["venues"] });
+  const res = await say(acc.b, "بدي قاعة بالمفرق");
+  assert.deepEqual(res.json.data.suggestions[0].listings, []);
+  assert.match(res.json.data.suggestions[0].note, /محجوز/);
+});
+
+test("a rejected reply still keeps the details and shows the cards", async () => {
+  answer = model("تمام، حجزتلك القاعة.", { city: "المفرق", guests: 100, addServices: ["venues"] });
+  const res = await say(acc.b, "بدي قاعة بالمفرق ل 100");
+  assert.doesNotMatch(res.json.data.reply, /حجزتلك/);
+  assert.match(res.json.data.reply, /احجز/);
+  assert.equal(res.json.data.details.guests, 100);
+  assert.ok(res.json.data.suggestions.length);
+});

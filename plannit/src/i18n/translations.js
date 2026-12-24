@@ -111,7 +111,7 @@ export const translations = {
     guestsLabel: "guests",
     // Chat
     aiGreeting:
-      "Hi! I am Mohammad, your PLANNIT AI planner. I'm here to help you design a truly unforgettable event. To get started, what kind of atmosphere are you envisioning?",
+      "Hi! I am Mohammad, your PLANNIT assistant. Tell me the event, the city and your budget.",
     aiThinking: "Mohammad is thinking...",
     aiError: "Could not reach the AI server.",
     aiRetry: "Retry",
@@ -125,7 +125,7 @@ export const translations = {
     savedQuick: "My Saved",
     askPlace: "Ask Mohammad anything...",
     quick: "Quick:",
-    quickReplies: ["Indoor", "Outdoor", "Hybrid"],
+    quickReplies: ["I need a venue", "I need a photographer", "Help me plan my event"],
     footerReplies: ["Budgeting", "Guest List", "Catering", "Photography"],
     attachMenuTitle: "Quick Prompts & Templates",
     voiceNotSupported: "Voice dictation is not supported in this browser.",
@@ -290,7 +290,7 @@ export const translations = {
     guestsLabel: "ضيف",
     // Chat
     aiGreeting:
-      "أهلاً بك! أنا محمد، مخططك الذكي في PLANNIT. هنا لأساعدك في تصميم مناسبة لا تُنسى. لنبدأ: ما نوع الأجواء التي تتخيلها؟",
+      "أهلين! أنا محمد، مساعد PLANNIT. احكيلي شو المناسبة، وين، وكم ميزانيتك.",
     aiThinking: "محمد يفكر الآن...",
     aiError: "تعذر الاتصال بخادم الذكاء الاصطناعي.",
     aiRetry: "إعادة المحاولة",
@@ -304,7 +304,7 @@ export const translations = {
     savedQuick: "المحفوظات",
     askPlace: "اسأل محمد أي شيء...",
     quick: "سريع:",
-    quickReplies: ["داخلي", "خارجي", "مختلط"],
+    quickReplies: ["بدي قاعة", "بدي مصور", "ساعدني أرتب مناسبتي"],
     footerReplies: ["الميزانية", "قائمة الضيوف", "الضيافة", "التصوير"],
     attachMenuTitle: "قوالب واختصارات سريعة",
     voiceNotSupported: "الإملاء الصوتي غير مدعوم في هذا المتصفح.",
