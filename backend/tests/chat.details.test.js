@@ -118,3 +118,10 @@ test("the services are exactly the categories of the marketplace", () => {
   const slugs = [...list.matchAll(/slug: "([^"]+)"/g)].map((match) => match[1]);
   assert.deepEqual([...require("../services/ai/details").SERVICES].sort(), slugs.sort());
 });
+
+test("a city is found inside the name of one of its areas", () => {
+  assert.equal(cityKey("الزرقاء الجديدة"), "zarqa");
+  assert.equal(cityKey("بالزرقا الجديده"), "zarqa");
+  assert.equal(cityKey("عمان الغربية"), "amman");
+  assert.equal(cityKey("القاهرة الجديدة"), null);
+});

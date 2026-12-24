@@ -85,7 +85,7 @@ Memory of this event (already saved, do not ask for it again): ${describeDetails
 The next days are: ${upcomingDays(now)}.
 
 Output: one JSON object and nothing else: {"reply": "your message to the user", "details": {...}}
-"details" holds only what the latest message added, changed or cancelled ({} if nothing). Every change your reply confirms must be in it:
+"details" holds only what the latest message added, changed or cancelled ({} if nothing). Every change your reply confirms must be in it. Record what a message reveals even when it is a question, a greeting or a complaint ("في عندكم قاعات بجرش؟" gives city جرش and venues; "احنا من السلط" gives city السلط; "الناس رح تيجي جوعانة" gives catering):
 - "eventType": wedding, engagement, talbeh (طلبة), jaha (جاهة: the families' formal visit to ask for the bride), katb_kitab (كتب كتاب: signing the marriage contract), henna (حنّا), sahra (سهرة: the evening party before the wedding), ghada (غدا: the wedding lunch), graduation, birthday, or a short English word. Each is its own event: never call one of them a wedding. زفة is a procession: add the "djs-music" service instead. In Jordanian speech "غدا" is lunch, never "tomorrow" (that is "بكرا")
 - "city": as the user wrote it
 - "guests": whole number (for a range, the higher end)
@@ -93,7 +93,9 @@ Output: one JSON object and nothing else: {"reply": "your message to the user", 
 - "date": the meaning only, never a computed date: {"weekday":"thursday"} or {"inDays":1} or {"day":15,"month":2}
 - "addServices" / "removeServices": from ${SERVICES.join(", ")} (venues = قاعة, catering covers food and "ضيافة", djs-music = دي جي, decor covers "كوشة")
 - set a field to null if the user cancelled it; "reset": true only if they drop the whole plan.
-Never guess a value the user did not give.`;
+Never guess a value the user did not give.
+
+Jordanian words: نيرة = دينار. تلتمية = 300, خمسطعش = 15, تلت تالاف = 3000. Months: كانون ثاني=1, شباط=2, آذار=3, نيسان=4, أيار=5, حزيران=6, تموز=7, آب=8, أيلول=9, تشرين أول=10, تشرين ثاني=11, كانون أول=12. الليلة = inDays 0, بعد بكرا = inDays 2. تعليلة = sahra, لبس الدبل = engagement, جاتو = cakes-sweets, بدلة عروس = dresses, بدلة للشب = menswear.`;
 }
 
 module.exports = { trimHistory, systemPrompt, MAX_MESSAGES };

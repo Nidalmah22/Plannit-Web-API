@@ -66,7 +66,9 @@ function cityKey(name) {
   const text = fold(name).replace(/^(محافظه|مدينه)\s+/, "");
   // "بإربد" / "بالزرقا" mean "in Irbid" / "in Zarqa"
   const candidates = [text, text.replace(/^ب/, ""), text.replace(/^بال/, "ال")];
-  return candidates.map((c) => CITY_BY_NAME.get(c)).find(Boolean) || null;
+  // "الزرقاء الجديدة" and "عمان الغربية" are areas named after their city
+  const first = candidates.flatMap((c) => [c, c.split(/\s+/)[0].replace(/ا?ء$/, "ا")]);
+  return first.map((c) => CITY_BY_NAME.get(c)).find(Boolean) || null;
 }
 
 // Today's date in Amman, as a UTC midnight that day arithmetic is safe on
