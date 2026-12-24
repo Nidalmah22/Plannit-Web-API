@@ -19,7 +19,7 @@ const POINTER = /(شوف(?:ي|وا)? تحت)[^.!؟?\n]*قاع[^.!؟?\n]*/g;
 // The category's English id or name in brackets inside an Arabic reply
 const SLUG = /(?<=[\u0600-\u06FF]) ?\((?:venues?|photography|videography|dresses|menswear|beauty[- ]makeup|decor|catering|cakes[- ]sweets|flowers|djs[- ]music|studios|planners|invitations|transportation)\)/gi;
 // A sentence that really points at cards; "تحت السيطرة" or "below 10%" are not pointers
-const POINTS = /[^.!؟?\n]*(?:شوف[^.!؟?\n]*تحت(?![\u0621-\u064A])|اللي تحت|(?:خيارات|بطاقات|البطاقة|إعلانات|القاعات)[^.!؟?\n]*تحت(?![\u0621-\u064A])|\bsee\b[^.!?\n]*\bbelow\b|\b(?:options?|cards?|listings)\b[^.!?\n]*\bbelow\b)[^.!؟?\n]*[.!؟?]?/gi;
+const POINTS = /[^.!؟?\n]*(?:شوف[^.!؟?\n]*تحت(?![\u0621-\u064A])|اللي تحت|تلاقي[^.!؟?\n]*تحت(?![\u0621-\u064A])|\b(?:them|they)\b[^.!?\n]*\bbelow\b|(?:خيارات|بطاقات|البطاقة|إعلانات|القاعات)[^.!؟?\n]*تحت(?![\u0621-\u064A])|\bsee\b[^.!?\n]*\bbelow\b|\b(?:options?|cards?|listings)\b[^.!?\n]*\bbelow\b)[^.!؟?\n]*[.!؟?]?/gi;
 
 // A sentence that tells the user to press the cards' Book button
 const BUTTON = /[^.!؟?\n]*(?:(?<![\u0621-\u064A])احجز(?![\u0621-\u064A])|["“«]Book["”»]|\bpress(?:ing)? book\b|\bbook button\b)[^.!؟?\n]*[.!؟?]?/gi;

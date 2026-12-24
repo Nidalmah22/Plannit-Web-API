@@ -23,7 +23,7 @@ const NEGATION = /(^|\s)(ما|مش|مو|لا|لسا|لما|إذا|اذا|بعد 
 // "You sent a request" is about the user; the Arabic verb alone reads either way
 const YOU = /(^|\s)(و)?(إنت|انت|إنتي|انتي|حضرتك|إنك|انك|شكلك)\s*$/;
 // Said of what happens later: "once the provider accepts, it is booked"
-const LATER = /(بعد ما|بعدما|بمجرد ما|\bonce\b|\bafter\b)[^.!؟?]*$/i;
+const LATER = /(لما|بعد ما|بعدما|بمجرد ما|\bonce\b|\bafter\b)[^.!؟?]*$/i;
 
 /** @param {{status: string}[]} bookings the user's own booking requests */
 function claimsBooking(reply, bookings = []) {

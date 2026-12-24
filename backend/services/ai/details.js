@@ -69,7 +69,7 @@ function cityKey(name) {
   if (typeof name !== "string") return null;
   const text = fold(name).replace(/^(محافظه|مدينه)\s+/, "");
   // "بإربد" / "بالزرقا" mean "in Irbid" / "in Zarqa"
-  const bare = text.replace(/^(في|على|ع)\s+/, "").replace(/^جبل\s+/, "");
+  const bare = text.replace(/^(في|علي|ع)\s+/, "").replace(/^جبل\s+/, "");
   const candidates = [bare, bare.replace(/^ب/, ""), bare.replace(/^(بال|عال|لل)/, "ال"), bare.replace(/^[عل]/, "")];
   // "الزرقاء الجديدة" and "عمان الغربية" are areas named after their city
   const first = candidates.flatMap((c) => [c, c.split(/\s+/)[0].replace(/ا?ء$/, "ا")]);

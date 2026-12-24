@@ -123,3 +123,19 @@ test("more ways of saying no, and more words for the same services", () => {
   assert.deepEqual(readRequest("بدنا مناسف وكنافة بالقاعة").services, ["venues", "catering", "cakes-sweets"]);
   assert.equal(cityKey("جبل عمان"), "amman");
 });
+
+test("the usual ways of asking to split the budget", () => {
+  for (const said of ["وزع الميزانية 3000", "وزعلي ال3000", "وزعلنا ال3000", "قسملي الميزانية 3000", "قسم الميزانية 3000", "ممكن توزعلي 3000؟"]) {
+    assert.equal(inventsPrice("القاعة 1500 دينار والتصوير 500 دينار", [{ role: "user", content: said }]), false, said);
+  }
+});
+
+test("'not necessary' about a detail keeps the service, and other pointers and waits are understood", () => {
+  assert.deepEqual(readRequest("بدي قاعة مش ضروري فخمة").services, ["venues"]);
+  assert.deepEqual(readRequest("بدنا مصور مش ضروري يكون غالي").services, ["photography"]);
+  assert.deepEqual(readRequest("الورد مش ضروري هلأ").services, []);
+  for (const reply of ["بتلاقيهم تحت.", "Check them out below.", "Here they are below."]) assert.doesNotMatch(askForService(reply), /تحت|below/);
+  assert.equal(cityKey("على السلط"), "balqa");
+  assert.equal(cityKey("على اربد"), "irbid");
+  assert.equal(claimsBooking("لما يوافق المزود بيصير تم الحجز."), false);
+});
