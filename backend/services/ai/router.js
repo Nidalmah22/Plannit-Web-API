@@ -31,8 +31,14 @@ function createRouter(groups, { call, now = Date.now, log = console.warn, deadli
   }
 
   return {
-    /** @returns {Promise<{reply: string} | null>} null when no model could answer */
-    async complete(messages) {
+    /**
+     * @param {object[]} messages
+     * @param {{ accept?: (reply: string) => boolean }} [options] check on each reply
+     * @returns {Promise<{reply: string} | {rejected: true} | null>} null when no model
+     *   could answer, `rejected` when models answered but no reply passed the check
+     */
+    async complete(messages, { accept = () => true } = {}) {
+      let rejected = 0;
       const started = now();
       let queue = candidates().flatMap(({ index, targets }) => targets.map((target) => ({ index, target })));
       // Everything is set aside: still try the one closest to being ready, instead of giving up
@@ -52,14 +58,17 @@ function createRouter(groups, { call, now = Date.now, log = console.warn, deadli
         try {
           const reply = await callOne(target, messages, { timeoutMs: Math.min(ATTEMPT_MS, left) });
           readyAt.delete(target);
-          return { reply };
+          if (accept(reply)) return { reply };
+          log(`[ai] ${target.provider}/${target.model} reply rejected`);
+          rejected += 1;
+          if (rejected >= 2) break; // do not spend the free quota on one message
         } catch (error) {
           readyAt.set(target, now() + cooldownMs(error));
           // Names only: never the conversation or the provider's answer
           log(`[ai] ${target.provider}/${target.model} failed: ${error.reason || error.message}`);
         }
       }
-      return null;
+      return rejected ? { rejected: true } : null;
     },
   };
 }

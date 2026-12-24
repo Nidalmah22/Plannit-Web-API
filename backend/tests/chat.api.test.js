@@ -108,6 +108,15 @@ test("when Groq is out, the same request is answered by Gemini", async () => {
   assert.equal(res.json.data.reply, "من جيمناي");
 });
 
+test("an invented price never reaches the user", async () => {
+  providerBehaviour = () => ok("القاعة بحدود 1200 دينار");
+  const res = await call(ask("بدي قاعة"), await newUser());
+  assert.equal(res.status, 200);
+  assert.equal(res.json.data.mode, "live");
+  assert.ok(!res.json.data.reply.includes("1200"));
+  assert.match(res.json.data.reply, /استكشف/);
+});
+
 test("when every provider fails the answer is an honest 'unavailable', not an error", async () => {
   providerBehaviour = () => new Response("", { status: 500 });
   const res = await call(ask(), await newUser());

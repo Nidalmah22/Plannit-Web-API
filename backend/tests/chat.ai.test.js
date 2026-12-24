@@ -71,9 +71,11 @@ test("callTarget sends each provider its own request and strips hidden reasoning
   assert.equal(by("openai/gpt-oss-120b").body.reasoning_effort, "low");
   assert.equal(by("openai/gpt-oss-120b").body.include_reasoning, false);
   assert.equal(by("qwen/qwen3.8-27b").body.reasoning_effort, "none");
-  assert.equal(by("gemini-3.8-flash").url, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+  assert.equal(by("gemini-3.5-flash-lite").url, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
   assert.equal(by("@cf/google/gemma-4-26b-a4b-it").url, "https://api.cloudflare.com/client/v4/accounts/acc/ai/v1/chat/completions");
   assert.equal(by("@cf/google/gemma-4-26b-a4b-it").auth, "Bearer c");
+  // Thinking made Gemma take 8 to 12 seconds, longer than one attempt may last
+  assert.deepEqual(by("@cf/google/gemma-4-26b-a4b-it").body.chat_template_kwargs, { enable_thinking: false });
 });
 
 test("callTarget reports HTTP errors, empty replies and bad bodies as ProviderError", async () => {
@@ -153,6 +155,21 @@ test("when everything fails the result is null, and a later request still tries"
   calls.length = 0;
   assert.ok((await router.complete([])).reply);
   assert.equal(calls.length, 1);
+});
+
+test("a rejected reply goes to the next model, which is not set aside", async () => {
+  const { router, calls } = setup((m) => (m === "g1" ? "bad" : "good"));
+  const accept = (reply) => reply !== "bad";
+  assert.deepEqual(await router.complete([], { accept }), { reply: "good" });
+  assert.deepEqual(calls, ["g1", "g2"]);
+  calls.length = 0;
+  await router.complete([]);
+  assert.deepEqual(calls, ["g2"]);
+});
+
+test("when every reply is rejected the router says so", async () => {
+  const { router } = setup(() => "bad");
+  assert.deepEqual(await router.complete([], { accept: () => false }), { rejected: true });
 });
 
 test("no providers configured gives null", async () => {

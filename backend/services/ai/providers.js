@@ -2,7 +2,8 @@
 // A provider is used only when its key is set; the order here is the fallback order.
 const DEFAULT_MODELS = {
   groq: ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"],
-  gemini: ["gemini-3.8-flash"],
+  // Flash-Lite answers in about a second; 3.8 Flash on the free tier timed out in tests
+  gemini: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
   cloudflare: ["@cf/google/gemma-4-26b-a4b-it"],
 };
 
@@ -39,7 +40,7 @@ function buildTargets(settings) {
     groups.push(
       list(settings.geminiModels, DEFAULT_MODELS.gemini).map((model) => ({
         provider: "gemini", model, url: GEMINI_URL, key: settings.geminiApiKey,
-        params: { max_tokens: 2000, reasoning_effort: "low" },
+        params: { max_tokens: 900, reasoning_effort: "low" },
       }))
     );
   }
@@ -47,7 +48,8 @@ function buildTargets(settings) {
     groups.push(
       list(settings.cloudflareModels, DEFAULT_MODELS.cloudflare).map((model) => ({
         provider: "cloudflare", model, url: cloudflareUrl(settings.cloudflareAccountId),
-        key: settings.cloudflareApiToken, params: { max_tokens: 2000 },
+        key: settings.cloudflareApiToken,
+        params: { max_tokens: 900, chat_template_kwargs: { enable_thinking: false } },
       }))
     );
   }
