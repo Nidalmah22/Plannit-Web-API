@@ -70,6 +70,9 @@ const envSchema = z.object({
       return [...new Set(origins)];
     }),
 
+  // How many proxies sit in front of the server (hosting platforms usually add 1)
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).optional(),
+
   // AI chat providers: each one is used only when its key is set (order: Groq, Gemini, Cloudflare)
   GROQ_API_KEY: z.string().optional(),
   GROQ_MODELS: z.string().optional(),
@@ -115,6 +118,7 @@ const config = Object.freeze({
     expiresIn: env.JWT_EXPIRES_IN,
   }),
   clientUrls: Object.freeze(env.CLIENT_URL),
+  trustProxy: env.TRUST_PROXY || 0,
   ai: Object.freeze({
     groqApiKey: env.GROQ_API_KEY,
     groqModels: env.GROQ_MODELS,

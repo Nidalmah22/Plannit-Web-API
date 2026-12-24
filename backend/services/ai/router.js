@@ -17,6 +17,7 @@ function createRouter(groups, { call, now = Date.now, log = console.warn, deadli
   const callOne = call || ((target, messages, options) => callTarget(target, messages, options));
   const all = groups.flat();
   const readyAt = new Map();
+  const passing = new Set(); // set aside after a fault that may already be over
   const turn = groups.map(() => 0);
 
   function candidates() {
@@ -41,6 +42,12 @@ function createRouter(groups, { call, now = Date.now, log = console.warn, deadli
       let rejected = 0;
       const started = now();
       let queue = candidates().flatMap(({ index, targets }) => targets.map((target) => ({ index, target })));
+      // Last resort: a timeout or server error may have passed, so those are worth another try
+      const resting = all
+        .filter((target) => passing.has(target) && readyAt.get(target) > started)
+        .slice(0, 2)
+        .map((target) => ({ index: groups.findIndex((g) => g.includes(target)), target }));
+      queue.push(...resting);
       // Everything is set aside: still try the one closest to being ready, instead of giving up
       if (!queue.length && all.length) {
         const target = [...all].sort((a, b) => readyAt.get(a) - readyAt.get(b))[0];
@@ -58,12 +65,15 @@ function createRouter(groups, { call, now = Date.now, log = console.warn, deadli
         try {
           const reply = await callOne(target, messages, { timeoutMs: Math.min(ATTEMPT_MS, left) });
           readyAt.delete(target);
+          passing.delete(target);
           if (accept(reply)) return { reply };
           log(`[ai] ${target.provider}/${target.model} reply rejected`);
           rejected += 1;
           if (rejected >= 2) break; // do not spend the free quota on one message
         } catch (error) {
           readyAt.set(target, now() + cooldownMs(error));
+          if ([401, 403, 404, 429].includes(error.status)) passing.delete(target);
+          else passing.add(target);
           // Names only: never the conversation or the provider's answer
           log(`[ai] ${target.provider}/${target.model} failed: ${error.reason || error.message}`);
         }

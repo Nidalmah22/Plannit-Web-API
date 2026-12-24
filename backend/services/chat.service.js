@@ -8,7 +8,8 @@ const { claimsBooking } = require("./ai/bookingGuard");
 const { applyUpdates, parseModelOutput, cityKey } = require("./ai/details");
 const { rank, wantedServices, noteFor, costOf, totalNote } = require("./ai/recommend");
 const { readRequest } = require("./ai/intent");
-const { searchPublicListings, listActiveCategories } = require("./marketplace.service");
+const { searchPublicListings, listActiveCategories, PUBLIC_LISTING_WHERE } = require("./marketplace.service");
+const { ApiError } = require("../utils/ApiError");
 
 const HISTORY_LIMIT = 50;
 
@@ -53,7 +54,31 @@ async function savedDetails(userId) {
 
 async function history(userId) {
   const [messages, details] = await Promise.all([recentMessages(userId, HISTORY_LIMIT), savedDetails(userId)]);
-  return { messages: messages.map(({ updates, ...message }) => message), details };
+  // Old cards are shown only while their listing is still public
+  const ids = messages.flatMap((m) => m.suggestions || []).flatMap((group) => group.listings.map((l) => l.id));
+  const rows = ids.length
+    ? await prisma.listing.findMany({ where: { ...PUBLIC_LISTING_WHERE, id: { in: ids } }, select: { id: true } })
+    : [];
+  const visible = new Set(rows.map((row) => row.id));
+  const current = (groups) => groups?.map((group) => ({ ...group, listings: group.listings.filter((l) => visible.has(l.id)) }));
+  return { messages: messages.map(({ updates, suggestions, ...message }) => ({ ...message, suggestions: current(suggestions) })), details };
+}
+
+// The line the chat shows after a request was sent. Written here, from the stored booking,
+// so it survives a reload; it names no listing because the chat history is read by the model.
+async function noteBooking(userId, { bookingId, language }) {
+  const booking = await prisma.bookingRequest.findFirst({
+    where: { id: bookingId, customerId: userId },
+    select: { eventDate: true },
+  });
+  if (!booking) throw ApiError.notFound("Booking not found");
+  const date = booking.eventDate.toISOString().slice(0, 10);
+  const content =
+    language === "ar"
+      ? `انبعت طلب الحجز بتاريخ ${date}. هلأ بانتظار رد صاحب المكان، وبتتابعه من «حجوزاتي».`
+      : `Your booking request for ${date} was sent. It waits for the provider's reply; follow it in My bookings.`;
+  const saved = await prisma.chatMessage.findFirst({ where: { userId, role: "ASSISTANT", content } });
+  if (!saved) await prisma.chatMessage.create({ data: { userId, role: "ASSISTANT", content } });
 }
 
 async function clear(userId) {
@@ -189,4 +214,4 @@ async function reply(userId, { message, language }) {
   return { reply: text, mode: "live", details, suggestions };
 }
 
-module.exports = { history, clear, reply };
+module.exports = { history, clear, reply, noteBooking };

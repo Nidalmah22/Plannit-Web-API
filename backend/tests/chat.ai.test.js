@@ -217,3 +217,25 @@ test("the system prompt forbids inventing vendors and confirming bookings", () =
   assert.match(prompt, /cannot book/i);
   assert.match(prompt, /2026-12-25/); // Amman date, not UTC
 });
+
+test("when the ready models fail, ones resting after a passing fault are tried too, not rate-limited ones", async () => {
+  let now = 0;
+  const calls = [];
+  const faults = { a: new ProviderError("http 500", { status: 500 }), b: new ProviderError("http 429", { status: 429 }) };
+  const router = createRouter([[{ model: "a" }, { model: "b" }], [{ model: "c" }]], {
+    now: () => now,
+    log: () => {},
+    call: async (t) => {
+      calls.push(t.model);
+      if (faults[t.model]) throw faults[t.model];
+      return "ok";
+    },
+  });
+  await router.complete([]); // a and b are set aside, c answers
+  delete faults.a;
+  faults.c = new ProviderError("timeout");
+  calls.length = 0;
+  now = 1000;
+  assert.deepEqual(await router.complete([]), { reply: "ok" });
+  assert.deepEqual(calls, ["c", "a"]);
+});

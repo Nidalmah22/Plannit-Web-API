@@ -41,6 +41,10 @@ The signed-in user's latest 50 messages, oldest first:
 ### `DELETE /api/chat/history`
 Deletes the signed-in user's conversation and the remembered event details ("New chat").
 
+### `POST /api/chat/booked`
+Body `{ "bookingId": string, "language": "ar" | "en" }`. Saves the "request sent" line in the
+conversation, once. 404 when the booking is not the signed-in user's.
+
 Providers and keys are set in `backend/.env` (see `backend/.env.example`). Phone numbers and
 emails are removed before text is sent to a provider.
 

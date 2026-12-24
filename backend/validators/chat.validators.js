@@ -8,4 +8,8 @@ const chatSchema = {
   }),
 };
 
-module.exports = { chatSchema };
+const bookedSchema = {
+  body: z.object({ bookingId: z.string().min(1).max(64), language: z.enum(["ar", "en"]).default("ar") }),
+};
+
+module.exports = { chatSchema, bookedSchema };

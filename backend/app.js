@@ -16,6 +16,9 @@ const { sendSuccess } = require("./utils/response");
 
 const app = express();
 
+// Behind a hosting proxy, request limits must count the visitor, not the proxy
+if (config.trustProxy) app.set("trust proxy", config.trustProxy);
+
 // Security headers
 app.use(helmet());
 

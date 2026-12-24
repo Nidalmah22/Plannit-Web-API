@@ -144,3 +144,30 @@ test("a rejected reply still keeps the details and shows the cards", async () =>
   assert.equal(res.json.data.details.guests, 100);
   assert.ok(res.json.data.suggestions.length);
 });
+
+test("the sent-booking line stays in the chat, once, and only for its owner", async () => {
+  const booked = await call("POST", "/bookings", acc.a, {
+    listingId: hallId, eventDate: day(80), guestCount: 50, message: "Another event.",
+  });
+  const bookingId = booked.json.data.booking.id;
+  assert.equal((await call("POST", "/chat/booked", acc.b, { bookingId, language: "ar" })).status, 404);
+  for (let i = 0; i < 2; i++) {
+    assert.equal((await call("POST", "/chat/booked", acc.a, { bookingId, language: "ar" })).status, 200);
+  }
+  const lines = (await call("GET", "/chat/history", acc.a)).json.data.messages.filter((m) => m.content.includes(day(80)));
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].role, "assistant");
+  // Listing text stays out of anything a model will read
+  assert.doesNotMatch(lines[0].content, /رشحني|Chat Hall/);
+});
+
+test("old cards drop a listing that is no longer public", async () => {
+  answer = model("شوف تحت.", {});
+  await say(acc.a, "فرجيني القاعات");
+  const cards = async () => (await call("GET", "/chat/history", acc.a)).json.data.messages
+    .flatMap((m) => m.suggestions || []).flatMap((g) => g.listings).filter((l) => l.id === hallId);
+  assert.ok((await cards()).length > 0);
+  await prisma.listing.update({ where: { id: hallId }, data: { isAvailable: false } });
+  assert.deepEqual(await cards(), []);
+  await prisma.listing.update({ where: { id: hallId }, data: { isAvailable: true } });
+});

@@ -18,3 +18,8 @@ export function getChatHistory() {
 export function clearChatHistory() {
   return apiRequest("/chat/history", { method: "DELETE" });
 }
+
+// Keeps the "request sent" line in the saved conversation
+export function noteChatBooking(bookingId, language) {
+  return apiRequest("/chat/booked", { method: "POST", body: { bookingId, language } });
+}

@@ -6,6 +6,7 @@ import { listingsApi } from "../services/listingsApi";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import { CosmicStarfield } from "../components/CosmicBackdrop";
+import AiNotice, { useAiConsent } from "../components/chat/AiNotice";
 import ChatSuggestions from "../components/chat/ChatSuggestions";
 import EventSummary from "../components/EventSummary";
 import LanguageButton from "../components/LanguageButton";
@@ -20,7 +21,7 @@ import {
   SparklesIcon,
   XIcon,
 } from "../components/Icons";
-import { clearChatHistory, getChatHistory, sendChat } from "../services/api";
+import { clearChatHistory, getChatHistory, noteChatBooking, sendChat } from "../services/api";
 import { FALLBACK_IMG, handleImgError } from "../utils/images";
 import logo2 from "../assets/logo2.png";
 
@@ -52,6 +53,7 @@ export default function Chat() {
   const navigate = useNavigate();
   const location = useLocation();
 
+  const [consented, acceptNotice] = useAiConsent(user?.id);
   const [messages, setMessages] = useState(() => [
     { id: 1, sender: "ai", kind: "greeting", time: nowTime() },
   ]);
@@ -114,13 +116,13 @@ export default function Chat() {
   // Auto-send if user clicked "Ask AI About This" from a service card
   useEffect(() => {
     const initialPrompt = location.state?.initialPrompt;
-    if (historyReady && initialPrompt && !consumedPromptRef.current) {
+    if (historyReady && consented && initialPrompt && !consumedPromptRef.current) {
       consumedPromptRef.current = true;
       handleSend(initialPrompt);
       navigate(location.pathname, { replace: true, state: {} });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.state, historyReady]);
+  }, [location.state, historyReady, consented]);
 
   useEffect(() => {
     if (!servicesDrawerOpen) return undefined;
@@ -138,7 +140,7 @@ export default function Chat() {
   const handleSend = async (preset) => {
     const raw = typeof preset === "string" ? preset : inputValue;
     const text = raw.trim();
-    if ((!text && !attachedImg) || sendingRef.current || !historyReady) return;
+    if ((!text && !attachedImg) || sendingRef.current || !historyReady || !consented) return;
     sendingRef.current = true;
     const chat = chatRef.current;
 
@@ -188,6 +190,8 @@ export default function Chat() {
         ? `انبعت طلب الحجز لـ «${title}» بتاريخ ${booking.eventDate}. هلأ بانتظار رد صاحب المكان، وبتتابعه من «حجوزاتي».`
         : `Your booking request for "${title}" on ${booking.eventDate} was sent. It waits for the provider's reply; follow it in My bookings.`;
     setMessages((prev) => [...prev, { id: nextId.current++, sender: "ai", time: nowTime(), text }]);
+    // The request is already sent; a failure here only loses the line after a reload
+    noteChatBooking(booking.id, language).catch((err) => console.error(err));
   };
 
   const handleResetChat = async () => {
@@ -299,6 +303,7 @@ export default function Chat() {
         </header>
 
         <EventSummary details={details} />
+        {!consented && <AiNotice onAccept={acceptNotice} />}
 
         {/* Messages Feed */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-[#f8f9fc] dark:bg-[#0d0622]">
@@ -526,7 +531,7 @@ export default function Chat() {
             <button
               type="button"
               onClick={() => handleSend()}
-              disabled={isLoading || !historyReady || (!inputValue.trim() && !attachedImg)}
+              disabled={isLoading || !historyReady || !consented || (!inputValue.trim() && !attachedImg)}
               className="w-11 h-11 rounded-full bg-gradient-to-r from-[#6036de] to-[#9b2fd9] text-white shadow-cosmic hover:opacity-95 transition disabled:opacity-45 disabled:cursor-not-allowed flex items-center justify-center shrink-0"
               aria-label="Send"
             >
