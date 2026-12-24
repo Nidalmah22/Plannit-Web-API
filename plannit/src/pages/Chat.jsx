@@ -170,7 +170,7 @@ export default function Chat() {
       addAnswer(
         result.mode === "live"
           ? { text: result.reply, suggestions: result.suggestions }
-          : { kind: "unavailable", retryPrompt: finalText }
+          : { kind: "unavailable", retryPrompt: finalText, suggestions: result.suggestions }
       );
     } catch (err) {
       console.error(err);

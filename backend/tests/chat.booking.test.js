@@ -190,3 +190,15 @@ test("the card lines are in the language of the reply, and nothing empty is poin
   assert.match(suggestions[0].note, /[\u0600-\u06FF]/);
   assert.equal(reply, "أكيد.");
 });
+
+// Kept last: the failures set the models aside
+test("when no model answers, the listings asked for are still shown", async () => {
+  await call("DELETE", "/chat/history", acc.b);
+  answer = () => new Response("down", { status: 500 });
+  const res = await say(acc.b, "بدي قاعة بالمفرق");
+  assert.equal(res.json.data.mode, "unavailable");
+  assert.deepEqual(res.json.data.suggestions.map((g) => g.category), ["venues"]);
+  assert.equal(res.json.data.suggestions[0].listings[0].id, hallId);
+  // Nothing is saved, so the message can be sent again
+  assert.deepEqual((await call("GET", "/chat/history", acc.b)).json.data.messages, []);
+});

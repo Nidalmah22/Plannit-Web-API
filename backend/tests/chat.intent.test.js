@@ -53,3 +53,10 @@ test("a hairdresser is found, in Arabic and English", () => {
     assert.deepEqual(readRequest(message).services, ["beauty-makeup"], message);
   }
 });
+
+test("feminine and lunch wordings are recognised", () => {
+  for (const message of ["بدي كوافيرة للعروس", "بدنا حلاقة للعروس", "في صالون قريب؟"]) {
+    assert.deepEqual(readRequest(message).services, ["beauty-makeup"], message);
+  }
+  for (const message of ["بدنا غدا للعرس", "مين بعمل الغداء؟"]) assert.deepEqual(readRequest(message).services, ["catering"], message);
+});

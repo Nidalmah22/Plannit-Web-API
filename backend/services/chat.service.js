@@ -147,6 +147,13 @@ async function suggestionsFor(updates, request, details, language) {
   return groups;
 }
 
+// The answer still goes out if the listings cannot be read. Card lines speak the language of `text`.
+const listingsFor = (updates, request, details, text) =>
+  suggestionsFor(updates, request, details, /[\u0600-\u06FF]/.test(text) ? "ar" : "en").catch((error) => {
+    console.error("[ai] listings lookup failed:", error.message);
+    return [];
+  });
+
 // -> { reply, details } or null when no model could answer
 async function answer(messages, language, known, bookings) {
   const now = new Date();
@@ -195,13 +202,15 @@ async function reply(userId, { message, language }) {
   ]);
   const result = await answer([...earlier, { role: "user", content: message }], language, known, bookings);
   // Saved only with its answer: a failed message can be sent again without repeating it
-  if (!result) return { reply: null, mode: "unavailable", details: known, suggestions: [] };
+  if (!result) {
+    // The listings asked for do not depend on a model
+    const request = readRequest(message);
+    const wanted = request.services.length ? { addServices: request.services } : {};
+    const suggestions = await listingsFor(wanted, request, applyUpdates(known, wanted, new Date(), message), message);
+    return { reply: null, mode: "unavailable", details: known, suggestions };
+  }
   const { reply: text, details, updates } = result;
-  // The answer still goes out if the listings cannot be read
-  const suggestions = await suggestionsFor(updates || {}, readRequest(message), details, /[\u0600-\u06FF]/.test(text) ? "ar" : "en").catch((error) => {
-    console.error("[ai] listings lookup failed:", error.message);
-    return [];
-  });
+  const suggestions = await listingsFor(updates || {}, readRequest(message), details, text);
   const empty = suggestions.length && suggestions.every((group) => !group.listings.length);
   const said = empty ? dropPointer(text) : text;
   const now = Date.now();
