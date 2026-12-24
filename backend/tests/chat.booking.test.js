@@ -137,6 +137,8 @@ test("a hall already taken on the day is not offered", async () => {
 });
 
 test("a rejected reply still keeps the details and shows the cards", async () => {
+  // Without the earlier taken date, so the hall has a card to press Book on
+  await call("DELETE", "/chat/history", acc.b);
   answer = model("تمام، حجزتلك القاعة.", { city: "المفرق", guests: 100, addServices: ["venues"] });
   const res = await say(acc.b, "بدي قاعة بالمفرق ل 100");
   assert.doesNotMatch(res.json.data.reply, /حجزتلك/);

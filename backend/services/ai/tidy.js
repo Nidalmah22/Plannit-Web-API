@@ -20,10 +20,15 @@ const SLUG = /(?<=[\u0600-\u06FF]) ?\((?:venues?|photography|videography|dresses
 // A sentence that sends the user to the cards
 const BELOW = /[^.!؟?\n]*(?:تحت(?![\u0621-\u064A])|\bbelow\b)[^.!؟?\n]*[.!؟?]?/gi;
 
+// A sentence that tells the user to press the cards' Book button
+const BUTTON = /[^.!؟?\n]*(?:(?<![\u0621-\u064A])احجز(?![\u0621-\u064A])|["“«]Book["”»]|\bpress(?:ing)? book\b|\bbook button\b)[^.!؟?\n]*[.!؟?]?/gi;
+const BARE = /^(?:تمام|ok|okay)?[.!]?$/i;
+
 /** For a reply whose card groups all came out empty: the notes under it say why. */
 function dropPointer(reply) {
-  const text = reply.replace(BELOW, "").trim();
-  return text || (/[\u0600-\u06FF]/.test(reply) ? "تمام." : "Sure.");
+  const text = reply.replace(BELOW, "").replace(BUTTON, "").trim();
+  if (text && !(text !== reply && BARE.test(text))) return text;
+  return /[\u0600-\u06FF]/.test(reply) ? "ما في إشي أقدر أعرضه لهالطلب حالياً." : "I have nothing to show for this request right now.";
 }
 
 /** @param {string[]} services the services this message gets cards for */

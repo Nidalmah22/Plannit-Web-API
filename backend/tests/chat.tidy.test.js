@@ -42,7 +42,7 @@ test("an Arabic reply does not carry the English category name in brackets", () 
 
 test("when every card group is empty the reply does not point below", () => {
   assert.equal(dropPointer("أكيد. شوف الخيارات اللي تحت."), "أكيد.");
-  assert.equal(dropPointer("شوف تحت خيارات الضيافة المتوفرة!"), "تمام.");
+  assert.equal(dropPointer("شوف تحت خيارات الضيافة المتوفرة!"), "ما في إشي أقدر أعرضه لهالطلب حالياً.");
   assert.equal(dropPointer("Sure! See the options below. When is it?"), "Sure! When is it?");
 });
 
@@ -51,4 +51,14 @@ test("the fallback still says where the prices are when nothing is below", () =>
   assert.match(dropPointer(NO_PRICES.ar), /استكشف/);
   assert.match(dropPointer(NO_PRICES.en), /Explore/);
   for (const text of Object.values(NO_PRICES)) assert.doesNotMatch(dropPointer(text), /تحت|below/);
+});
+
+test("nor to a Book button that is not there", () => {
+  const nothing = "ما في إشي أقدر أعرضه لهالطلب حالياً.";
+  assert.equal(dropPointer("اضغط «احجز» عشان تبعت طلب الحجز."), nothing);
+  assert.equal(dropPointer("أكيد. اكبس احجز على البطاقة."), "أكيد.");
+  assert.equal(dropPointer('Sure. Press "Book" to send a request.'), "Sure.");
+  assert.equal(dropPointer("ما بحجز لحالي."), "ما بحجز لحالي.");
+  // A bare "okay" over an empty list says nothing
+  assert.equal(dropPointer("تمام. شوف تحت."), nothing);
 });
