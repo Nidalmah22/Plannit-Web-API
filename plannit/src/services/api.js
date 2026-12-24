@@ -10,7 +10,7 @@ export function sendChat(message, language) {
   return apiRequest("/chat", { method: "POST", body: { message, language }, timeout: 30000 });
 }
 
-/** @returns {Promise<{ messages: { id: string, role: "user" | "assistant", content: string, createdAt: string }[], details: object }>} */
+/** @returns {Promise<{ messages: { id: string, role: "user" | "assistant", content: string, createdAt: string, suggestions?: object[] }[], details: object }>} */
 export function getChatHistory() {
   return apiRequest("/chat/history");
 }

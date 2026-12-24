@@ -28,6 +28,10 @@ Requires `Authorization: Bearer <token>`. Limit: 10 messages per minute for each
 `details` is what the server remembers about the event; every field is optional. Dates are computed by
 the server in Amman time, and `city` is a fixed key and `services` are category slugs.
 
+`suggestions` holds the real listings for what the message asked about, one group for each service:
+`[{ "category": "venues", "note": "…", "listings": [ { …public listing card…, "over": 40 } ] }]`. It is `[]`
+when the message did not touch a search. `over` is how much more than the budget, or `null`.
+
 When no AI provider can answer: `{ "reply": null, "mode": "unavailable", "details": { … } }`, and nothing is saved.
 
 ### `GET /api/chat/history`

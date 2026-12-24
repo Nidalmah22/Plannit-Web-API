@@ -6,6 +6,7 @@ import { listingsApi } from "../services/listingsApi";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import { CosmicStarfield } from "../components/CosmicBackdrop";
+import ChatSuggestions from "../components/chat/ChatSuggestions";
 import EventSummary from "../components/EventSummary";
 import LanguageButton from "../components/LanguageButton";
 import ThemeButton from "../components/ThemeButton";
@@ -97,6 +98,7 @@ export default function Chat() {
             id: m.id,
             sender: m.role === "user" ? "user" : "ai",
             text: m.content.replace(IMAGE_NOTE, ""),
+            suggestions: m.suggestions,
             time: timeOf(new Date(m.createdAt)),
           })),
         ]);
@@ -165,7 +167,7 @@ export default function Chat() {
       if (chat === chatRef.current && result.details) setDetails(result.details);
       addAnswer(
         result.mode === "live"
-          ? { text: result.reply }
+          ? { text: result.reply, suggestions: result.suggestions }
           : { kind: "unavailable", retryPrompt: finalText }
       );
     } catch (err) {
@@ -177,6 +179,15 @@ export default function Chat() {
         setIsLoading(false);
       }
     }
+  };
+
+  // Shown only after the server accepted the request
+  const handleBooked = (booking, title) => {
+    const text =
+      language === "ar"
+        ? `انبعت طلب الحجز لـ «${title}» بتاريخ ${booking.eventDate}. هلأ بانتظار رد صاحب المكان، وبتتابعه من «حجوزاتي».`
+        : `Your booking request for "${title}" on ${booking.eventDate} was sent. It waits for the provider's reply; follow it in My bookings.`;
+    setMessages((prev) => [...prev, { id: nextId.current++, sender: "ai", time: nowTime(), text }]);
   };
 
   const handleResetChat = async () => {
@@ -344,6 +355,10 @@ export default function Chat() {
                   )}
                 </div>
               </div>
+
+              {msg.suggestions?.length > 0 && (
+                <ChatSuggestions groups={msg.suggestions} details={details} onBooked={handleBooked} />
+              )}
 
               <span className="text-[10px] text-gray-400 dark:text-purple-300/55 mt-1 px-10">
                 {msg.time}

@@ -495,6 +495,8 @@ model ChatMessage {
   content   String
   // For the assistant: the event details this answer recorded, replayed to the model
   updates   Json?
+  // For the assistant: the listings shown under this answer, as they were then
+  suggestions Json?
   createdAt DateTime @default(now())
 
   // Deleting the account deletes its conversation

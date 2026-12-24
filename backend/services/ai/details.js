@@ -32,6 +32,10 @@ const SERVICES = [
   "venues", "photography", "videography", "dresses", "menswear", "beauty-makeup", "decor", "catering",
   "cakes-sweets", "flowers", "djs-music", "studios", "planners", "invitations", "transportation",
 ];
+const CITY_AR = {
+  amman: "عمّان", irbid: "إربد", zarqa: "الزرقاء", balqa: "البلقاء", madaba: "مادبا", karak: "الكرك",
+  tafilah: "الطفيلة", maan: "معان", aqaba: "العقبة", jerash: "جرش", ajloun: "عجلون", mafraq: "المفرق",
+};
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -177,4 +181,4 @@ function parseModelOutput(text) {
 
 const describeDetails = (details) => (Object.keys(details).length ? JSON.stringify(details) : "nothing yet");
 
-module.exports = { cityKey, resolveDate, applyUpdates, parseModelOutput, describeDetails, SERVICES };
+module.exports = { CITY_AR, cityKey, resolveDate, applyUpdates, parseModelOutput, describeDetails, SERVICES };

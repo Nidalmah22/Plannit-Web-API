@@ -1,4 +1,5 @@
 import { useLanguage } from "../context/LanguageContext";
+import SaveEventButton from "./chat/SaveEventButton";
 
 const NAMES = {
   eventType: {
@@ -55,6 +56,15 @@ export default function EventSummary({ details }) {
           {chip}
         </li>
       ))}
+      {eventType && (
+        <li>
+          <SaveEventButton
+            details={details}
+            title={[name("eventType", eventType), city && name("city", city)].filter(Boolean).join(ar ? "، " : ", ")}
+            cityName={city && name("city", city)}
+          />
+        </li>
+      )}
     </ul>
   );
 }
