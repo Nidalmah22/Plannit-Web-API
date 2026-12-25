@@ -14,8 +14,6 @@ import ThemeButton from "../components/ThemeButton";
 import {
   BackIcon,
   ChevronRightIcon,
-  ImageIcon,
-  MicIcon,
   PlusIcon,
   RefreshIcon,
   SparklesIcon,
@@ -27,9 +25,8 @@ import logo2 from "../assets/logo2.png";
 
 const timeOf = (date) => date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const nowTime = () => timeOf(new Date());
-// Added to a message so the assistant knows about an image it cannot see
+// Older saved messages may carry this note from when images could be attached
 const IMAGE_NOTE = "\n[attached image]";
-const quickIcons = ["📍", "✨", "ℹ️"];
 
 const promptTemplates = {
   en: [
@@ -61,15 +58,12 @@ export default function Chat() {
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [historyReady, setHistoryReady] = useState(false);
-  const [attachedImg, setAttachedImg] = useState(null);
-  const [isListening, setIsListening] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [servicesDrawerOpen, setServicesDrawerOpen] = useState(false);
   const [listings, setListings] = useState(null); // null = loading
 
   const nextId = useRef(2);
   const endRef = useRef(null);
-  const fileInputRef = useRef(null);
   const consumedPromptRef = useRef(false);
   const sendingRef = useRef(false);
   const chatRef = useRef(0); // changes on "new chat", so a late reply is not added to it
@@ -140,22 +134,14 @@ export default function Chat() {
   const handleSend = async (preset) => {
     const raw = typeof preset === "string" ? preset : inputValue;
     const text = raw.trim();
-    if ((!text && !attachedImg) || sendingRef.current || !historyReady || !consented) return;
+    if (!text || sendingRef.current || !historyReady || !consented) return;
     sendingRef.current = true;
     const chat = chatRef.current;
 
-    const finalText = text || (language === "ar" ? "ما رأيك بهذه الصورة للمناسبة؟" : "What do you think of this inspiration image for my event?");
-    const userMsg = {
-      id: nextId.current++,
-      sender: "user",
-      text: finalText,
-      image: attachedImg,
-      time: nowTime(),
-    };
+    const userMsg = { id: nextId.current++, sender: "user", text, time: nowTime() };
 
     setMessages((prev) => [...prev, userMsg]);
     setInputValue("");
-    setAttachedImg(null);
     setTemplatesOpen(false);
     setIsLoading(true);
 
@@ -165,16 +151,16 @@ export default function Chat() {
     };
 
     try {
-      const result = await sendChat(userMsg.image ? `${finalText}${IMAGE_NOTE}` : finalText, language);
+      const result = await sendChat(text, language);
       if (chat === chatRef.current && result.details) setDetails(result.details);
       addAnswer(
         result.mode === "live"
           ? { text: result.reply, suggestions: result.suggestions }
-          : { kind: "unavailable", retryPrompt: finalText, suggestions: result.suggestions }
+          : { kind: "unavailable", retryPrompt: text, suggestions: result.suggestions }
       );
     } catch (err) {
       console.error(err);
-      addAnswer({ kind: err?.status === 429 ? "busy" : "error", retryPrompt: finalText });
+      addAnswer({ kind: err?.status === 429 ? "busy" : "error", retryPrompt: text });
     } finally {
       if (chat === chatRef.current) {
         sendingRef.current = false;
@@ -209,48 +195,6 @@ export default function Chat() {
     setIsLoading(false);
     setMessages([{ id: nextId.current++, sender: "ai", kind: "greeting", time: nowTime() }]);
     setDetails({});
-    setAttachedImg(null);
-  };
-
-  const handleImagePick = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith("image/")) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setAttachedImg(reader.result);
-      pushToast(t.imageAttached);
-    };
-    reader.readAsDataURL(file);
-    e.target.value = "";
-  };
-
-  const handleVoiceInput = () => {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      pushToast(t.voiceNotSupported);
-      return;
-    }
-    try {
-      const recognition = new SpeechRecognition();
-      recognition.lang = language === "ar" ? "ar-JO" : "en-US";
-      recognition.interimResults = false;
-      setIsListening(true);
-      pushToast(t.voiceListening);
-
-      recognition.onresult = (event) => {
-        const transcript = event.results?.[0]?.[0]?.transcript || "";
-        if (transcript) {
-          setInputValue((prev) => (prev ? `${prev} ${transcript}` : transcript));
-        }
-      };
-      recognition.onerror = () => setIsListening(false);
-      recognition.onend = () => setIsListening(false);
-      recognition.start();
-    } catch {
-      setIsListening(false);
-      pushToast(t.voiceNotSupported);
-    }
   };
 
   const backTarget = user?.role === "provider" ? "/provider" : "/home";
@@ -307,7 +251,7 @@ export default function Chat() {
 
         {/* Messages Feed */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-[#f8f9fc] dark:bg-[#0d0622]">
-          {messages.map((msg, index) => (
+          {messages.map((msg) => (
             <div
               key={msg.id}
               className={`flex flex-col ${msg.sender === "ai" ? "items-start" : "items-end"}`}
@@ -331,13 +275,6 @@ export default function Chat() {
                       : "bg-white dark:bg-[#1e1240] text-gray-800 dark:text-purple-50 border border-gray-200/80 dark:border-purple-500/25 rounded-ee-sm"
                   }`}
                 >
-                  {msg.image && (
-                    <img
-                      src={msg.image}
-                      alt="Attachment"
-                      className="rounded-xl mb-2 max-h-48 w-full object-cover"
-                    />
-                  )}
                   <p>{getText(msg)}</p>
                   {msg.kind === "unavailable" && (
                     <button
@@ -369,20 +306,6 @@ export default function Chat() {
                 {msg.time}
               </span>
 
-              {index === 0 && historyReady && msg.kind === "greeting" && messages.length === 1 && (
-                <div className="flex flex-wrap gap-2 mt-2 ms-10">
-                  {t.quickReplies.map((label, i) => (
-                    <button
-                      key={label}
-                      type="button"
-                      onClick={() => handleSend(label)}
-                      className="px-3.5 py-2 border border-gray-200 dark:border-purple-500/30 rounded-xl text-xs font-bold flex items-center gap-1.5 bg-white dark:bg-[#1b1038] text-gray-700 dark:text-purple-100 hover:border-[#8c3ddd] hover:text-[#8c3ddd] dark:hover:text-fuchsia-300 transition shadow-sm"
-                    >
-                      {quickIcons[i]} {label}
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
           ))}
 
@@ -454,25 +377,7 @@ export default function Chat() {
             </div>
           )}
 
-          {/* Attached Image Preview */}
-          {attachedImg && (
-            <div className="mb-2.5 flex items-center gap-2 bg-purple-50 dark:bg-purple-500/15 p-2 rounded-xl w-fit">
-              <img src={attachedImg} alt="Preview" className="w-10 h-10 rounded-lg object-cover" />
-              <span className="text-xs font-bold text-[#8c3ddd] dark:text-fuchsia-200">
-                {t.imageAttached}
-              </span>
-              <button
-                type="button"
-                onClick={() => setAttachedImg(null)}
-                className="p-1 text-gray-400 hover:text-red-500"
-                aria-label="Remove image"
-              >
-                <XIcon className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
-
-          <div className="flex items-center gap-2 mb-3">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setTemplatesOpen((v) => !v)}
@@ -497,62 +402,17 @@ export default function Chat() {
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleSend()}
               />
-
-              <button
-                type="button"
-                onClick={handleVoiceInput}
-                className={`p-1.5 rounded-full transition ${
-                  isListening
-                    ? "bg-rose-500 text-white animate-pulse"
-                    : "text-gray-400 dark:text-purple-300/75 hover:text-[#8c3ddd] dark:hover:text-fuchsia-300"
-                }`}
-                aria-label="Voice input"
-              >
-                <MicIcon className="w-4 h-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="p-1.5 rounded-full text-gray-400 dark:text-purple-300/75 hover:text-[#8c3ddd] dark:hover:text-fuchsia-300 transition"
-                aria-label="Attach image"
-              >
-                <ImageIcon className="w-4 h-4" />
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={handleImagePick}
-              />
             </div>
 
             <button
               type="button"
               onClick={() => handleSend()}
-              disabled={isLoading || !historyReady || !consented || (!inputValue.trim() && !attachedImg)}
+              disabled={isLoading || !historyReady || !consented || !inputValue.trim()}
               className="w-11 h-11 rounded-full bg-gradient-to-r from-[#6036de] to-[#9b2fd9] text-white shadow-cosmic hover:opacity-95 transition disabled:opacity-45 disabled:cursor-not-allowed flex items-center justify-center shrink-0"
               aria-label="Send"
             >
               <span className="block rtl:-scale-x-100 text-base">➤</span>
             </button>
-          </div>
-
-          <div className="flex items-center gap-2 overflow-x-auto pb-0.5 scrollbar-hide">
-            <span className="text-[11px] font-bold text-gray-400 dark:text-purple-300/60 uppercase shrink-0">
-              {t.quick}
-            </span>
-            {t.footerReplies.map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => handleSend(item)}
-                className="px-3 py-1 bg-gray-100 dark:bg-[#23154b] rounded-lg text-xs font-bold text-gray-600 dark:text-purple-200 whitespace-nowrap hover:bg-purple-100 hover:text-[#8c3ddd] dark:hover:bg-purple-500/30 transition"
-              >
-                {item}
-              </button>
-            ))}
           </div>
         </footer>
       </div>
