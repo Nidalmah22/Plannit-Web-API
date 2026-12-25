@@ -2,8 +2,9 @@
 // text goes to a model, and no price or availability comes from one.
 const { prisma } = require("../../lib/prisma");
 const { searchPublicListings, listActiveCategories } = require("../marketplace.service");
-const { cityKey, isArabic } = require("./details");
+const { cityKey, resolveDate } = require("./details");
 const { rank, wantedServices, noteFor, costOf, totalNote } = require("./recommend");
+const { namedIn, factsAbout, readDate } = require("./named");
 
 // Halls that already have an accepted booking on that day
 async function takenHalls(date) {
@@ -16,6 +17,21 @@ async function takenHalls(date) {
 }
 
 const ALL_TAKEN = { ar: "كل القاعات المطابقة محجوزة بهداك اليوم. جرّب تاريخ تاني.", en: "Every matching hall is booked that day. Try another date." };
+
+// Facts about the listings the message names. When one cannot be booked for this event,
+// the usual choices for its category follow it.
+async function namedGroups(message, updates, details, language) {
+  const { listings } = await searchPublicListings({ page: 1, limit: 200 });
+  const named = namedIn(message, listings);
+  if (!named.length) return null;
+  // The day asked about, even when the model did not record it
+  const asked = { ...details, date: resolveDate(readDate(message)) || details.date };
+  const taken = await takenHalls(asked.date);
+  const groups = named.map((listing) => factsAbout(listing, asked, taken, language));
+  const blocked = groups.find((group) => group.blocked);
+  const others = blocked ? await suggestionsFor({ addServices: [blocked.category] }, {}, { ...asked, services: [blocked.category] }, language) : [];
+  return [...groups.map(({ blocked: _, ...group }) => group), ...others];
+}
 
 // Real listings for what this message was looking for, one group for each service
 async function suggestionsFor(updates, request, details, language) {
@@ -68,12 +84,17 @@ async function suggestionsFor(updates, request, details, language) {
 
 /**
  * The card groups under an answer. The answer still goes out if the listings cannot be read.
- * Card lines speak the language of `text`.
+ * Card lines speak `language`. `named` means they answer a question about a listing by name.
  */
-const listingsFor = (updates, request, details, text) =>
-  suggestionsFor(updates, request, details, isArabic(text) ? "ar" : "en").catch((error) => {
+async function listingsFor(updates, request, details, message, language) {
+  try {
+    const named = await namedGroups(message, updates, details, language);
+    if (named) return { named: true, groups: named };
+    return { named: false, groups: await suggestionsFor(updates, request, details, language) };
+  } catch (error) {
     console.error("[ai] listings lookup failed:", error.message);
-    return [];
-  });
+    return { named: false, groups: [] };
+  }
+}
 
 module.exports = { listingsFor };

@@ -38,7 +38,7 @@ const upcomingDays = (now) =>
 const describeBookings = (bookings) =>
   bookings.length ? bookings.map((b) => `${b.status} for ${b.date}`).join("; ") : "none";
 
-function systemPrompt({ language = "ar", now = new Date(), details = {}, bookings = [] } = {}) {
+function systemPrompt({ language = "ar", replyIn = language, now = new Date(), details = {}, bookings = [] } = {}) {
   const weekday = new Intl.DateTimeFormat("en", { timeZone: "Asia/Amman", weekday: "long" }).format(now);
   return `You are Mohammad (محمد), the event planning assistant of PLANNIT, a marketplace for events in Jordan.
 Today in Amman is ${weekday} ${ammanDate(now)}. The app is set to ${language === "ar" ? "Arabic" : "English"}.
@@ -98,8 +98,11 @@ Output: one JSON object and nothing else: {"reply": "your message to the user", 
 - "addServices" / "removeServices": from ${SERVICES.join(", ")} (venues = قاعة, catering covers food and "ضيافة", djs-music = دي جي, decor covers "كوشة")
 - set a field to null if the user cancelled it; "reset": true only if they drop the whole plan.
 Never guess a value the user did not give.
+You know nothing about news, sports, weather or anything else outside this site: never state a fact about them.
 
-Jordanian words: users may type نيرة for a dinar, but you always write دينار. تلتمية = 300, خمسطعش = 15, تلت تالاف = 3000. Months: كانون ثاني=1, شباط=2, آذار=3, نيسان=4, أيار=5, حزيران=6, تموز=7, آب=8, أيلول=9, تشرين أول=10, تشرين ثاني=11, كانون أول=12. الليلة = inDays 0, بعد بكرا = inDays 2. تعليلة = sahra, لبس الدبل = engagement, جاتو = cakes-sweets, بدلة عروس = dresses, بدلة للشب = menswear.`;
+Jordanian words: users may type نيرة for a dinar, but you always write دينار. تلتمية = 300, خمسطعش = 15, تلت تالاف = 3000. Months: كانون ثاني=1, شباط=2, آذار=3, نيسان=4, أيار=5, حزيران=6, تموز=7, آب=8, أيلول=9, تشرين أول=10, تشرين ثاني=11, كانون أول=12. الليلة = inDays 0, بعد بكرا = inDays 2. تعليلة = sahra, لبس الدبل = engagement, جاتو = cakes-sweets, بدلة عروس = dresses, بدلة للشب = menswear.
+
+The user's latest message is in ${replyIn === "ar" ? "Arabic" : "English"}: write "reply" in ${replyIn === "ar" ? "Arabic" : "English"} only, whatever language these instructions or earlier messages use.`;
 }
 
 module.exports = { trimHistory, systemPrompt, MAX_MESSAGES };

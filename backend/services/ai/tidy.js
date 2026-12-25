@@ -1,5 +1,8 @@
 // Small repairs to a model's wording before the user sees it.
-const { isArabic } = require("./details");
+const { isArabic, mostlyArabic } = require("./details");
+
+// The site's Arabic names inside an English reply
+const NAMES = { "استكشف": "Explore", "احجز": "Book", "حجوزاتي": "My bookings", "مناسباتي": "My events", "المحفوظات": "Saved" };
 
 // "نيرة" is street speech for a dinar that users type; the assistant should answer "دينار"
 const DINAR = /(?<![\u0621-\u064A])([وف]?(?:[بلك]?ال|لل|[بل])?)(?:نيرات|نيرة|نيره|نايرا)(?![\u0621-\u064A])/g;
@@ -49,7 +52,10 @@ function tidyReply(reply, services = []) {
     .replace(CAN_I, "$1بقدر")
     .replace(CAN_HE_HER, "$1 $2")
     .replace(CAN_HER_HE, "$1 $2")
-    .replace(SLUG, "");
+    .replace(SLUG, "")
+    // "recommended!" used as "great!"
+    .replace(/^مستحسن(?=\s*[!،.])/, "ممتاز");
+  if (!mostlyArabic(text)) return text.replace(new RegExp(Object.keys(NAMES).join("|"), "g"), (name) => NAMES[name]);
   return services.length && !services.includes("venues") ? text.replace(POINTER, "$1") : text;
 }
 

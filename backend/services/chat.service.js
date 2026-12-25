@@ -5,8 +5,9 @@ const { createRouter } = require("./ai/router");
 const { trimHistory, systemPrompt, MAX_MESSAGES } = require("./ai/prompt");
 const { inventsPrice } = require("./ai/priceGuard");
 const { claimsBooking } = require("./ai/bookingGuard");
-const { applyUpdates, parseModelOutput, isArabic } = require("./ai/details");
+const { applyUpdates, parseModelOutput, isArabic, mostlyArabic, languageOf } = require("./ai/details");
 const { listingsFor } = require("./ai/suggestions");
+const { INTRO } = require("./ai/named");
 const { readRequest } = require("./ai/intent");
 const { tidyReply, dropPointer, askForService } = require("./ai/tidy");
 const { PUBLIC_LISTING_WHERE } = require("./marketplace.service");
@@ -118,10 +119,14 @@ async function answer(messages, language, known, bookings) {
   const now = new Date();
   let accepted;
   let claimed = false;
+  let unpriced = false;
+  const replyIn = languageOf(messages.at(-1).content, language);
+  // Latin letters with digits inside words is Arabic typed in Latin ("7ajez"): Arabic is right then
+  const english = replyIn === "en" && !/[a-z][235679][a-z]|\b[235679][a-z]{2}/i.test(messages.at(-1).content);
   let rejected;
   const request = readRequest(messages.at(-1).content);
   const result = await router.complete(
-    [{ role: "system", content: systemPrompt({ language, now, details: known, bookings }) }, ...trimHistory(messages)],
+    [{ role: "system", content: systemPrompt({ language, replyIn, now, details: known, bookings }) }, ...trimHistory(messages)],
     {
       accept: (text) => {
         const output = parseModelOutput(text);
@@ -140,11 +145,16 @@ async function answer(messages, language, known, bookings) {
         const reply = tidyReply(output.reply, updates.addServices);
         // The user's budget may have been said in words ("ألف ونص"), so it counts as theirs
         const theirs = details.budget ? [...messages, { role: "user", content: String(details.budget) }] : messages;
+        // Models drift into Arabic on an English conversation
+        if (english && mostlyArabic(reply)) return false;
         if (claimsBooking(reply, bookings)) {
           claimed = true;
           return false;
         }
-        if (inventsPrice(reply, theirs)) return false;
+        if (inventsPrice(reply, theirs)) {
+          unpriced = true;
+          return false;
+        }
         accepted = { reply, details, updates };
         return true;
       },
@@ -152,8 +162,8 @@ async function answer(messages, language, known, bookings) {
   );
   if (!result) return null;
   if (accepted) return accepted;
-  const fallback = claimed ? NO_BOOKING : rejected ? NO_PRICES : TRY_AGAIN;
-  return { details: known, ...rejected, reply: fallback[isArabic(messages.at(-1).content) ? "ar" : language] };
+  const fallback = claimed ? NO_BOOKING : unpriced ? NO_PRICES : TRY_AGAIN;
+  return { details: known, ...rejected, reply: fallback[replyIn] };
 }
 
 async function reply(userId, { message, language }) {
@@ -168,13 +178,15 @@ async function reply(userId, { message, language }) {
     // The listings asked for do not depend on a model
     const request = readRequest(message);
     const wanted = request.services.length ? { addServices: request.services } : {};
-    const suggestions = await listingsFor(wanted, request, applyUpdates(known, wanted, new Date(), message), message);
+    const { groups: suggestions } = await listingsFor(wanted, request, applyUpdates(known, wanted, new Date(), message), message, languageOf(message, language));
     return { reply: null, mode: "unavailable", details: known, suggestions };
   }
   const { reply: text, details, updates } = result;
-  const suggestions = await listingsFor(updates || {}, readRequest(message), details, text);
+  const replyIn = languageOf(message, language);
+  const { named, groups: suggestions } = await listingsFor(updates || {}, readRequest(message), details, message, mostlyArabic(text) ? "ar" : replyIn === "ar" ? "ar" : "en");
   const empty = suggestions.length && suggestions.every((group) => !group.listings.length);
-  const said = empty ? dropPointer(text) : suggestions.length ? text : askForService(text);
+  // About a listing named by the user the model can only guess: the facts under the reply answer
+  const said = named ? INTRO[replyIn] : empty ? dropPointer(text) : suggestions.length ? text : askForService(text);
   const now = Date.now();
   await prisma.$transaction([
     prisma.chatMessage.createMany({

@@ -32,7 +32,8 @@ function rank(listings, { city, guests, budget }) {
   const fits = pool.filter((l) => !guests || !l.capacity || l.capacity >= guests);
   if (!fits.length) {
     const largest = [...pool].sort((a, b) => b.capacity - a.capacity).slice(0, SHOWN);
-    return { status: "too_small", listings: largest.map((l) => ({ ...l, over: null })) };
+    const dearer = (cost) => (budget && cost !== null && cost > budget ? cost - budget : null);
+    return { status: "too_small", listings: largest.map((l) => ({ ...l, over: dearer(costOf(l, guests)) })) };
   }
 
   const priced = fits.map((l) => ({ ...l, cost: costOf(l, guests) })).sort((a, b) => (a.cost ?? Infinity) - (b.cost ?? Infinity));
@@ -58,7 +59,10 @@ function noteFor({ status, listings }, { city, budget, guests }, category, langu
   const over = listings[0]?.over;
   if (status === "none") return ar ? `لسا ما في إعلانات بقسم «${name}» على الموقع.` : `There are no listings under ${name} yet.`;
   if (status === "other_city") return ar ? `ما في إشي بقسم «${name}»${place} هلأ. هاي من مدن تانية:` : `Nothing under ${name}${place} yet. These are in other cities:`;
-  if (status === "too_small") return ar ? `ما في إشي${place} بيساع ${guests}. هاي أكبر الخيارات بقسم «${name}»:` : `Nothing${place} holds ${guests}. These are the largest under ${name}:`;
+  if (status === "too_small") {
+    const dear = over ? (ar ? ` وكمان أعلى من ميزانيتك بـ ${over} دينار.` : ` They are also ${over} JOD over your budget.`) : "";
+    return (ar ? `ما في إشي${place} بيساع ${guests}. هاي أكبر الخيارات بقسم «${name}»:` : `Nothing${place} holds ${guests}. These are the largest under ${name}:`) + dear;
+  }
   if (status === "within") return ar ? `من «${name}»${place} ضمن ميزانيتك (${budget} دينار):` : `${name}${place} within your ${budget} JOD:`;
   if (status === "nearest") {
     return ar

@@ -5,8 +5,10 @@ const { claimsBooking } = require("../services/ai/bookingGuard");
 const { inventsPrice } = require("../services/ai/priceGuard");
 const { readRequest } = require("../services/ai/intent");
 const { tidyReply, askForService } = require("../services/ai/tidy");
-const { totalNote } = require("../services/ai/recommend");
+const { totalNote, rank, noteFor } = require("../services/ai/recommend");
 const { resolveDate, cityKey } = require("../services/ai/details");
+const { readDate } = require("../services/ai/named");
+const { mostlyArabic } = require("../services/ai/details");
 const { createRouter } = require("../services/ai/router");
 const { ProviderError } = require("../services/ai/providers");
 
@@ -138,4 +140,27 @@ test("'not necessary' about a detail keeps the service, and other pointers and w
   assert.equal(cityKey("على السلط"), "balqa");
   assert.equal(cityKey("على اربد"), "irbid");
   assert.equal(claimsBooking("لما يوافق المزود بيصير تم الحجز."), false);
+});
+
+test("a hall too small and too dear says both", () => {
+  const found = rank([{ city: "Amman", capacity: 100, pricingType: "FIXED", priceAmount: "1200" }], { city: "amman", guests: 300, budget: 500 });
+  const note = noteFor(found, { city: "amman", guests: 300, budget: 500 }, { nameAr: "القاعات", nameEn: "Venues" }, "ar");
+  assert.match(note, /300/);
+  assert.match(note, /700/);
+  assert.equal(tidyReply("مستحسن! ضفنا التصوير."), "ممتاز! ضفنا التصوير.");
+});
+
+test("a day and month written in the question are read", () => {
+  const cases = { "Is Palm Hall free on 20 February 2027?": [20, 2], "free on February 20th?": [20, 2], "فاضية يوم ٢٠ شباط؟": [20, 2], "يوم 5 كانون الثاني": [5, 1], "بتاريخ 3/4": [3, 4], "يوم 20 بشهر 2": [20, 2] };
+  for (const [message, [day, month]] of Object.entries(cases)) {
+    const read = readDate(message);
+    assert.deepEqual([read?.day, read?.month], [day, month], message);
+  }
+  assert.equal(readDate("قاعة تساع 200 واحد"), null);
+});
+
+test("an English reply uses the site's English names, and Arabic names do not make it Arabic", () => {
+  assert.equal(tidyReply("Open “استكشف” and hit «احجز», then check «حجوزاتي»."), "Open “Explore” and hit «Book», then check «My bookings».");
+  assert.equal(mostlyArabic("Tap “استكشف” and pick a venue you like."), false);
+  assert.equal(mostlyArabic("تمام، افتح Explore."), true);
 });
