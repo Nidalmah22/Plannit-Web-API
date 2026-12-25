@@ -3,12 +3,26 @@
 const { fold } = require("./details");
 const { costOf } = require("./recommend");
 
-// The listings whose full Arabic or English title is written in the message
+// Titles as people say them: without a bracketed note such as "(test)"
+const spoken = (title) => fold(String(title || "").replace(/\s*[([][^)\]]*[)\]]\s*$/, ""));
+
+// "النخيل" for "قاعة النخيل": only right after a word that shows a hall or a booking is meant
+const shortName = (name) => name.replace(/^(?:قاعه|صاله)\s+|\s+(?:hall|venue)$/, "");
+const BEFORE_SHORT = "(?:قاعه|صاله|احجز(?:لي|لنا)?|book(?: the)?)\\s+";
+
+// The listings whose Arabic or English name is written in the message
 function namedIn(message, listings) {
   const text = fold(message);
-  return listings
-    .filter((l) => [l.titleAr, l.titleEn].some((title) => title && fold(title).length >= 5 && text.includes(fold(title))))
-    .slice(0, 2);
+  const says = (title) => {
+    const name = spoken(title);
+    if (name.length < 5) return false;
+    if (text.includes(name)) return true;
+    const short = shortName(name);
+    if (short === name || short.length < 4) return false;
+    const escaped = short.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`${BEFORE_SHORT}${escaped}(?![a-z\\u0621-\\u064A])`).test(text);
+  };
+  return listings.filter((l) => says(l.titleAr) || says(l.titleEn)).slice(0, 2);
 }
 
 const MONTHS = [
@@ -29,6 +43,13 @@ function readDate(message) {
     if (found) return { day: Number(found[1]), month: index + 1 };
   }
   return null;
+}
+
+// "بتيساع 280؟": the number in a question about room, when the model did not record it
+function readGuests(message) {
+  const text = fold(message).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) % 16));
+  const found = /(?:ساع\S*|يساع\S*|\bholds?|\bfits?|\bcapacity(?: for)?)\s*(?:ل|لـ)?\s*(\d{2,5})(?!\d)|(\d{2,5})\s*(?:شخص|واحد|معزوم|people|guests)/.exec(text);
+  return found ? Number(found[1] || found[2]) : null;
 }
 
 /** One card group: the facts about that listing. It gets a card only if it can still be booked. */
@@ -59,4 +80,8 @@ function factsAbout(listing, { guests, date }, taken, language) {
 
 const INTRO = { ar: "هاد الجواب من معلومات الموقع نفسه.", en: "This is what the site itself says." };
 
-module.exports = { namedIn, factsAbout, readDate, INTRO };
+// "Book it for me": the answer says it is the user who books
+const BOOK_INTRO = { ar: "ما بحجز لحالي. هاي معلوماتها من الموقع، وإذا مناسبة اكبس «احجز» وأكد الطلب بنفسك.", en: "I don't book by myself. This is what the site says; if it suits you, press Book and confirm." };
+const introFor = (message, language) => (/احجز|\bbook\b/i.test(message) ? BOOK_INTRO : INTRO)[language];
+
+module.exports = { namedIn, factsAbout, readDate, readGuests, introFor };

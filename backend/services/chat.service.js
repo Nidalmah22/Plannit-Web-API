@@ -7,7 +7,7 @@ const { inventsPrice } = require("./ai/priceGuard");
 const { claimsBooking } = require("./ai/bookingGuard");
 const { applyUpdates, parseModelOutput, isArabic, mostlyArabic, languageOf } = require("./ai/details");
 const { listingsFor } = require("./ai/suggestions");
-const { INTRO } = require("./ai/named");
+const { introFor } = require("./ai/named");
 const { readRequest } = require("./ai/intent");
 const { tidyReply, dropPointer, askForService } = require("./ai/tidy");
 const { PUBLIC_LISTING_WHERE } = require("./marketplace.service");
@@ -186,7 +186,7 @@ async function reply(userId, { message, language }) {
   const { named, groups: suggestions } = await listingsFor(updates || {}, readRequest(message), details, message, mostlyArabic(text) ? "ar" : replyIn === "ar" ? "ar" : "en");
   const empty = suggestions.length && suggestions.every((group) => !group.listings.length);
   // About a listing named by the user the model can only guess: the facts under the reply answer
-  const said = named ? INTRO[replyIn] : empty ? dropPointer(text) : suggestions.length ? text : askForService(text);
+  const said = named ? introFor(message, replyIn) : empty ? dropPointer(text) : suggestions.length ? text : askForService(text);
   const now = Date.now();
   await prisma.$transaction([
     prisma.chatMessage.createMany({

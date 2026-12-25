@@ -7,6 +7,11 @@ const BY_IT = [
   /^\s*(تمام|أكيد|ماشي|تم)[،,!]?\s+حجز\s/,
   /\b(i('ve| have)? booked|i('ll| will) book|i('ve| have)? sent (your|the|a) (booking )?request|is (now )?booked for you)\b/i,
 ];
+// Putting a named hall "into the plan" for the user: the assistant can do no such thing
+BY_IT.push(
+  /(^|[\s،.!])(و)?((رح|راح)\s+[أا]?(ضيف|ضفلك|ثبت|سجل)(لك)?|(ضفت|ثبتت|سجلت)(لك)?)\s+(ال)?(قاع[ةه]|صال[ةه])/,
+  /\bi('ll| will|'ve| have)? add(ed)? [^.!?]*\bhall\b[^.!?]*\bplan\b/i
+);
 // Said of a booking: true only when the provider has accepted one
 const CONFIRMED = [
   /(^|[\s،.!])(و)?(تم(ت)?\s+(ال)?(حجز|تأكيد)|حجزك\s+(مؤكد|تأكد))/,

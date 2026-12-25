@@ -4,7 +4,7 @@ const { prisma } = require("../../lib/prisma");
 const { searchPublicListings, listActiveCategories } = require("../marketplace.service");
 const { cityKey, resolveDate } = require("./details");
 const { rank, wantedServices, noteFor, costOf, totalNote } = require("./recommend");
-const { namedIn, factsAbout, readDate } = require("./named");
+const { namedIn, factsAbout, readDate, readGuests } = require("./named");
 
 // Halls that already have an accepted booking on that day
 async function takenHalls(date) {
@@ -25,7 +25,7 @@ async function namedGroups(message, updates, details, language) {
   const named = namedIn(message, listings);
   if (!named.length) return null;
   // The day asked about, even when the model did not record it
-  const asked = { ...details, date: resolveDate(readDate(message)) || details.date };
+  const asked = { ...details, date: resolveDate(readDate(message)) || details.date, guests: readGuests(message) || details.guests };
   const taken = await takenHalls(asked.date);
   const groups = named.map((listing) => factsAbout(listing, asked, taken, language));
   const blocked = groups.find((group) => group.blocked);

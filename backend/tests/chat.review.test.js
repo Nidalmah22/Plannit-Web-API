@@ -7,7 +7,7 @@ const { readRequest } = require("../services/ai/intent");
 const { tidyReply, askForService } = require("../services/ai/tidy");
 const { totalNote, rank, noteFor } = require("../services/ai/recommend");
 const { resolveDate, cityKey } = require("../services/ai/details");
-const { readDate } = require("../services/ai/named");
+const { readDate, readGuests, namedIn } = require("../services/ai/named");
 const { mostlyArabic } = require("../services/ai/details");
 const { createRouter } = require("../services/ai/router");
 const { ProviderError } = require("../services/ai/providers");
@@ -163,4 +163,28 @@ test("an English reply uses the site's English names, and Arabic names do not ma
   assert.equal(tidyReply("Open “استكشف” and hit «احجز», then check «حجوزاتي»."), "Open “Explore” and hit «Book», then check «My bookings».");
   assert.equal(mostlyArabic("Tap “استكشف” and pick a venue you like."), false);
   assert.equal(mostlyArabic("تمام، افتح Explore."), true);
+});
+
+test("a listing is found by name without its bracketed suffix, or by its short name with a booking word", () => {
+  const listings = [
+    { id: "j", titleAr: "قاعة الياسمين (تجريبي)", titleEn: "Jasmine Hall (test)" },
+    { id: "p", titleAr: "قاعة النخيل (تجريبي)", titleEn: "Palm Hall (test)" },
+  ];
+  const found = (message) => namedIn(message, listings).map((l) => l.id);
+  assert.deepEqual(found("طيب قاعة الياسمين بتيساع 280؟"), ["j"]);
+  assert.deepEqual(found("Is Palm Hall free on 20 February 2027?"), ["p"]);
+  assert.deepEqual(found("احجزلي النخيل انت"), ["p"]);
+  assert.deepEqual(found("book the Jasmine for me"), ["j"]);
+  assert.deepEqual(found("بدي ورد الياسمين"), []);
+});
+
+test("saying it will add a hall to the plan is an action it cannot take", () => {
+  for (const reply of ["أكيد، رح أضيف قاعة النخيل للخطّة.", "ثبتتلك القاعة.", "Sure, I'll add Palm Hall to your plan."]) assert.equal(claimsBooking(reply), true, reply);
+  for (const reply of ["ضفنا التصوير.", "رح أضيف مصور للخطة.", "بتقدر تضيف القاعة للمحفوظات."]) assert.equal(claimsBooking(reply), false, reply);
+});
+
+test("the number asked about is read from a capacity question", () => {
+  assert.equal(readGuests("قاعة الياسمين بتيساع ٢٨٠؟"), 280);
+  assert.equal(readGuests("does Jasmine Hall hold 250 people?"), 250);
+  assert.equal(readGuests("is it free on 20 February 2027?"), null);
 });
