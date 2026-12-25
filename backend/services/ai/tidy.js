@@ -28,9 +28,18 @@ const POINTS = /[^.!؟?\n]*(?:شوف[^.!؟?\n]*تحت(?![\u0621-\u064A])|الل�
 const BUTTON = /[^.!؟?\n]*(?:(?<![\u0621-\u064A])احجز(?![\u0621-\u064A])|["“«]Book["”»]|\bpress(?:ing)? book\b|\bbook button\b)[^.!؟?\n]*[.!؟?]?/gi;
 const BARE = /^(?:تمام|ok|okay)?[.!]?$/i;
 
+// A statement that something exists ("فيه خدمات مكياج"), which an empty result disproves
+const HAVE = /(?<![\u0621-\u064A])(?:و)?(?:فيه|في (?:خدمات|خيارات|صالونات|عنا|عندنا|كتير|أكتر)|عنا|عندنا|متوفر(?:ة|ين)?|موجود(?:ة|ين)?)(?![\u0621-\u064A])|\b(?:we have|there (?:is|are)|available)\b/i;
+const NOT = /(?<![\u0621-\u064A])(?:ما|مش|مو|لا)(?![\u0621-\u064A])|\b(?:no|not|nothing)\b|n't\b/i;
+const withoutClaims = (text) =>
+  text
+    .split(/(?<=[.!؟?\n])/)
+    .filter((sentence) => /[؟?]\s*$/.test(sentence) || NOT.test(sentence) || !HAVE.test(sentence))
+    .join("");
+
 /** For a reply whose card groups all came out empty: the notes under it say why. */
 function dropPointer(reply) {
-  const text = reply.replace(POINTS, "").replace(BUTTON, "").trim();
+  const text = withoutClaims(reply.replace(POINTS, "").replace(BUTTON, "")).trim();
   if (text && !(text !== reply && BARE.test(text))) return text;
   return isArabic(reply) ? "ما في إشي أقدر أعرضه لهالطلب حالياً." : "I have nothing to show for this request right now.";
 }

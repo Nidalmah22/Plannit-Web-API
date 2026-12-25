@@ -62,3 +62,11 @@ test("nor to a Book button that is not there", () => {
   // A bare "okay" over an empty list says nothing
   assert.equal(dropPointer("تمام. شوف تحت."), nothing);
 });
+
+test("with nothing to show, the reply does not say there is something", () => {
+  const nothing = "ما في إشي أقدر أعرضه لهالطلب حالياً.";
+  for (const reply of ["فيه خدمات مكياج للعروس.", "أكيد، عنا صالونات كتير.", "في خيارات متوفرة!"]) assert.equal(dropPointer(reply), nothing, reply);
+  assert.equal(dropPointer("Yes, we have makeup artists."), "I have nothing to show for this request right now.");
+  assert.equal(dropPointer("مبروك! فيه خدمات مكياج. في تاريخ محدد؟"), "مبروك! في تاريخ محدد؟");
+  for (const reply of ["ما في صالونات هلأ.", "قديش في معازيم؟"]) assert.equal(dropPointer(reply), reply);
+});
