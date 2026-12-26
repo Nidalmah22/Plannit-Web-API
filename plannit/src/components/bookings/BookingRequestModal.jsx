@@ -23,7 +23,7 @@ const errorClass = "mt-1 text-[11px] font-semibold text-red-500 dark:text-rose-4
  * Booking request form for one listing (customers only; the backend checks the role too).
  * Calls onSent(booking) only after the backend confirmed the request (201).
  */
-export default function BookingRequestModal({ open, listing, listingTitleText, language, onClose, onSent }) {
+export default function BookingRequestModal({ open, listing, listingTitleText, language, onClose, onSent, initial }) {
   const text = bookingText(language);
   const [form, setForm] = useState(EMPTY_BOOKING_FORM);
   const [fieldErrors, setFieldErrors] = useState({}); // client-side: field -> key
@@ -33,7 +33,7 @@ export default function BookingRequestModal({ open, listing, listingTitleText, l
 
   useEffect(() => {
     if (!open) return undefined;
-    setForm(EMPTY_BOOKING_FORM);
+    setForm({ ...EMPTY_BOOKING_FORM, ...initial });
     setFieldErrors({});
     setSubmitError(null);
     setSubmitting(false);

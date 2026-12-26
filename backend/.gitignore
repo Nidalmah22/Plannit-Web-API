@@ -3,3 +3,8 @@ node_modules
 .env
 
 /generated/prisma
+
+# Measurement output and collected sentences
+eval-results/
+evals/sentences*.txt
+!evals/sentences.example.txt

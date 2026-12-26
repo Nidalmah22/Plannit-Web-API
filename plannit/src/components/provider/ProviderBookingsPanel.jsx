@@ -143,11 +143,9 @@ function IncomingBookingCard({ booking, language, onRespond }) {
     if (invalid) return;
     setBusy(decision);
     const err = await onRespond(booking, decision, reply.trim() || undefined);
-    // On success the list reloads and this card is replaced; keep state only on failure
-    if (err) {
-      setActionError(err);
-      setBusy(null);
-    }
+    // The card may stay after a reload (a refused accept), so the buttons are always released
+    setBusy(null);
+    if (err) setActionError(err);
   };
 
   const backend = actionError ? getBookingError(actionError, language) : null;

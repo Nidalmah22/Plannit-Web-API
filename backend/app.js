@@ -16,6 +16,9 @@ const { sendSuccess } = require("./utils/response");
 
 const app = express();
 
+// Behind a hosting proxy, request limits must count the visitor, not the proxy
+if (config.trustProxy) app.set("trust proxy", config.trustProxy);
+
 // Security headers
 app.use(helmet());
 
@@ -40,6 +43,8 @@ app.use(
 // provider API alone gets a larger limit. It must come first: the parser below skips
 // bodies that are already parsed. Every other route keeps the 10kb limit.
 app.use("/api/provider", express.json({ limit: "64kb" }));
+// A 4000-character chat message in Arabic or emoji can pass 10kb
+app.use("/api/chat", express.json({ limit: "32kb" }));
 app.use(express.json({ limit: "10kb" }));
 
 // Development logging

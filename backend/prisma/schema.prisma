@@ -76,6 +76,9 @@ model User {
   bookingRequests BookingRequest[]
   // In-app notifications this user receives (relation field only, no column)
   notifications Notification[]
+  // The AI planner conversation (relation field only, no column)
+  chatMessages ChatMessage[]
+  chatMemory   ChatEventMemory?
   // Admin audit log entries (relation fields only, no columns)
   adminActions  AdminAuditLog[] @relation("AuditActor")
   auditEntries  AdminAuditLog[] @relation("AuditTarget")
@@ -478,4 +481,35 @@ model AdminAuditLog {
   @@index([targetUserId, createdAt])
   @@index([actorId, createdAt])
   @@index([createdAt])
+}
+
+// One saved line of the AI planner conversation. Only its owner can read it.
+enum ChatRole {
+  USER
+  ASSISTANT
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  role      ChatRole
+  content   String
+  // For the assistant: the event details this answer recorded, replayed to the model
+  updates   Json?
+  // For the assistant: the listings shown under this answer, as they were then
+  suggestions Json?
+  createdAt DateTime @default(now())
+
+  // Deleting the account deletes its conversation
+  userId String
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+// What the assistant remembers about the event being planned in the chat
+model ChatEventMemory {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  details   Json
+  updatedAt DateTime @updatedAt
 }

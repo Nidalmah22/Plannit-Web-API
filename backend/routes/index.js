@@ -19,6 +19,7 @@ const listingsRoutes = require("./listings.routes");
 const adminRoutes = require("./admin.routes");
 const bookingsRoutes = require("./bookings.routes");
 const notificationsRoutes = require("./notifications.routes");
+const chatRoutes = require("./chat.routes");
 
 const router = express.Router();
 
@@ -36,6 +37,9 @@ router.use("/bookings", bookingsRoutes); // CUSTOMER role only (providers: /prov
 
 // In-app notifications (any signed-in user; own notifications only)
 router.use("/notifications", notificationsRoutes);
+
+// AI planner chat (any signed-in user)
+router.use("/chat", chatRoutes);
 
 // Event sub-resources are mounted BEFORE /events so they are matched first
 router.use("/events/:eventId/budget", budgetRoutes);
